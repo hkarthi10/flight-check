@@ -1,0 +1,61 @@
+// Traffic simulator using the REAL Flagsmith JS client (>= 12.4.0).
+// Usage:
+//   node sim/simulate.mjs --env-key <CLIENT_SIDE_KEY> --flag checkout_button --users 300
+// Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
+//           --event purchase  --rates control=0.10,variant_b=0.16  --verbose
+import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
+
+const args = Object.fromEntries(
+  process.argv.slice(2).reduce((acc, a, i, arr) => {
+    if (a.startsWith("--")) acc.push([a.slice(2), arr[i + 1] && !arr[i + 1].startsWith("--") ? arr[i + 1] : "true"]);
+    return acc;
+  }, []),
+);
+
+const envKey = args["env-key"] ?? process.env.FLAGSMITH_ENV_KEY;
+const flagName = args.flag;
+if (!envKey || !flagName) {
+  console.error("Need --env-key (client-side environment key) and --flag <flag name>");
+  process.exit(2);
+}
+const api = args.api ?? "http://localhost:8000/api/v1/";
+const eventsApiUrl = args["events-url"] ?? "http://localhost:8000/api/";
+const users = Number(args.users ?? 200);
+const eventName = args.event ?? "purchase";
+const verbose = args.verbose === "true";
+const rates = Object.fromEntries(
+  (args.rates ?? "").split(",").filter(Boolean).map((p) => p.split("=")).map(([k, v]) => [k, Number(v)]),
+);
+const baseRate = 0.1;
+const runId = Date.now().toString(36);
+
+const tally = {};
+let notEnrolled = 0;
+for (let i = 1; i <= users; i++) {
+  const fs = createFlagsmithInstance();
+  await fs.init({
+    environmentID: envKey,
+    api,
+    enableEvents: true,
+    eventProcessorConfig: { eventsApiUrl },
+    identity: `sim_${runId}_${i}`,
+    enableLogs: verbose,
+  });
+  const flag = fs.getExperimentFlag(flagName);
+  if (i === 1) console.log("First flag object seen:", JSON.stringify(flag));
+  if (!flag?.experiment?.inExperiment) {
+    notEnrolled++;
+    continue; // no exposure was recorded by the SDK
+  }
+  const arm = String(flag.variant ?? flag.value ?? "unknown");
+  tally[arm] ??= { exposures: 0, conversions: 0 };
+  tally[arm].exposures++;
+  if (Math.random() < (rates[arm] ?? baseRate)) {
+    fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
+    tally[arm].conversions++;
+  }
+  await fs.flushEvents();
+}
+console.log("\nSimulated:", JSON.stringify(tally, null, 2));
+if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
+process.exit(0);

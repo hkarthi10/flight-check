@@ -1,0 +1,110 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkBatchSize, checkEventsUrl, checkTimestamp, eventsEndpoint } from "../src/checks.js";
+import { plan, samplePerArm } from "../src/plan.js";
+import { evaluateGuardrail, killVariant, type FlagsmithAdmin } from "../src/guard.js";
+
+test("events URL: missing defaults to Cloud -> fail", () => {
+  assert.equal(checkEventsUrl(undefined, "http://localhost:8000/api/v1").severity, "fail");
+});
+test("events URL: Cloud host with self-hosted API -> fail", () => {
+  assert.equal(checkEventsUrl("https://events.api.flagsmith.com", "http://localhost:8000/api/v1").severity, "fail");
+});
+test("events URL: self-hosted -> ok", () => {
+  assert.equal(checkEventsUrl("http://localhost:8000/api/", "http://localhost:8000/api/v1").severity, "ok");
+  assert.equal(eventsEndpoint("http://localhost:8000/api/"), "http://localhost:8000/api/v1/events");
+});
+test("timestamp window", () => {
+  const now = new Date("2026-11-28T00:00:00Z");
+  assert.equal(checkTimestamp(new Date("2026-11-27T00:00:00Z"), now).severity, "ok");
+  assert.equal(checkTimestamp(new Date("2026-11-10T00:00:00Z"), now).severity, "fail");
+  assert.equal(checkTimestamp(new Date("2026-11-30T00:00:00Z"), now).severity, "fail");
+});
+test("batch size", () => {
+  assert.equal(checkBatchSize([{ a: 1 }]).severity, "ok");
+  assert.equal(checkBatchSize(["x".repeat(3 * 1024 * 1024)]).severity, "fail");
+});
+test("plan: 5% baseline, +20% lift is ~8k per arm", () => {
+  const n = samplePerArm(0.05, 0.2);
+  assert.ok(n > 7000 && n < 9500, `got ${n}`);
+  assert.equal(plan({ baseline: 0.05, relativeLift: 0.2, dailyVisitors: 1000 }).total, n * 2);
+});
+test("guardrail decisions", () => {
+  const cfg = { maxBadRate: 0.05, minExposures: 100 };
+  assert.equal(evaluateGuardrail({ arm: "b", exposures: 50, badEvents: 40 }, cfg).breached, false);
+  assert.equal(evaluateGuardrail({ arm: "b", exposures: 500, badEvents: 40 }, cfg).breached, true);
+  assert.equal(evaluateGuardrail({ arm: "b", exposures: 500, badEvents: 10 }, cfg).breached, false);
+});
+test("kill order: rollout to 0 BEFORE pause", async () => {
+  const calls: string[] = [];
+  const admin: FlagsmithAdmin = {
+    setVariantRolloutPercent: async () => void calls.push("rollout0"),
+    pauseExperiment: async () => void calls.push("pause"),
+  };
+  await killVariant(admin, "feed_layout", "variant_b", "exp1");
+  assert.deepEqual(calls, ["rollout0", "pause"]);
+});
+
+import http from "node:http";
+import { sendProbeEvent } from "../src/roundtrip.js";
+
+function serve(status: number): Promise<{ url: string; close: () => void; seen: () => any }> {
+  let seen: any = null;
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      let b = "";
+      req.on("data", (c) => (b += c));
+      req.on("end", () => {
+        seen = { url: req.url, key: req.headers["x-environment-key"], body: JSON.parse(b) };
+        res.statusCode = status;
+        res.end("{}");
+      });
+    });
+    srv.listen(0, () => {
+      const port = (srv.address() as any).port;
+      resolve({ url: `http://localhost:${port}/api/`, close: () => srv.close(), seen: () => seen });
+    });
+  });
+}
+
+test("probe: accepted endpoint -> ok and request shaped like the SDK's", async () => {
+  const s = await serve(202);
+  const r = await sendProbeEvent({ eventsUrl: s.url, envKey: "KEY1" });
+  s.close();
+  assert.equal(r.severity, "ok");
+  assert.equal(s.seen().url, "/api/v1/events");
+  assert.equal(s.seen().key, "KEY1");
+  assert.equal(s.seen().body.events[0].event, "flight_check_probe");
+  assert.equal(typeof s.seen().body.events[0].timestamp, "number");
+});
+test("probe: 403 -> fail with key hint", async () => {
+  const s = await serve(403);
+  const r = await sendProbeEvent({ eventsUrl: s.url, envKey: "BAD" });
+  s.close();
+  assert.equal(r.severity, "fail");
+  assert.match(r.message, /environment key/);
+});
+test("probe: unreachable -> fail", async () => {
+  const r = await sendProbeEvent({ eventsUrl: "http://localhost:1/api/", envKey: "K" });
+  assert.equal(r.severity, "fail");
+  assert.match(r.message, /silently drop/);
+});
+
+import { buildHealthPayload, postHealth } from "../src/health.js";
+
+test("health payload matches documented schema", () => {
+  const d = { arm: "variant_b", breached: true, rate: 0.08, reason: "Bad-event rate 8.0% exceeds 5.0%." };
+  const p = buildHealthPayload(d, "checkout_button", { environment: "Development" });
+  assert.equal(p.feature, "checkout_button");
+  assert.equal(p.status, "unhealthy");
+  assert.equal(p.environment, "Development");
+  assert.ok(p.reason?.text_blocks?.[0].text.includes("8.0%"));
+  assert.equal(buildHealthPayload({ ...d, breached: false }, "x").status, "healthy");
+});
+test("postHealth posts JSON to the webhook", async () => {
+  const s = await serve(200);
+  const r = await postHealth(s.url + "hook", buildHealthPayload({ arm: "b", breached: true, rate: 0.1, reason: "r" }, "f"));
+  s.close();
+  assert.equal(r.ok, true);
+  assert.equal(s.seen().body.status, "unhealthy");
+});
