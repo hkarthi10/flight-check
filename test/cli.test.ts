@@ -160,7 +160,7 @@ test("doctor skips the live probe when the events URL check fails", async () => 
     text,
     /\[SKIP\] synthetic event round trip: not sent because the events URL check failed \(your key would go to the wrong host\)/,
   );
-  assert.match(text, /RESULT: NOT READY \(1 problems\)/);
+  assert.match(text, /RESULT: NOT READY \(1 problem\)/);
 });
 
 test("--json reports a skipped probe without counting it as a problem", async () => {

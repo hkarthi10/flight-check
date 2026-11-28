@@ -116,8 +116,9 @@ export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}):
   }
 
   const problems = results.filter((r) => r.severity === "fail").length;
+  const noun = problems === 1 ? "problem" : "problems";
   return {
-    verdict: problems === 0 ? "RESULT: READY" : `RESULT: NOT READY (${problems} problems)`,
+    verdict: problems === 0 ? "RESULT: READY" : `RESULT: NOT READY (${problems} ${noun})`,
     problems,
     results,
     manualChecklist: [...MANUAL_CHECKLIST],

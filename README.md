@@ -60,7 +60,7 @@ docker run --rm -v "$PWD:/work" flight-check --ci
 
 ### doctor
 
-Checks the API URL, that the API answers a GET within three seconds, the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then sends a synthetic event in the SDK's shape. If the API cannot be reached, the probe is skipped. Failing checks print a fix hint and the last line is always `RESULT: READY` or `RESULT: NOT READY (N problems)`.
+Checks the API URL, that the API answers a GET within three seconds, the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then sends a synthetic event in the SDK's shape. If the API cannot be reached, the probe is skipped. Failing checks print a fix hint and the last line is always `RESULT: READY`, `RESULT: NOT READY (1 problem)`, or `RESULT: NOT READY (N problems)`.
 
 ```bash
 npx flight-check doctor --api-url http://localhost:8000/api/v1 \
