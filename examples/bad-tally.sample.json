@@ -1,0 +1,9 @@
+{
+  "flag": "checkout_button",
+  "event": "purchase",
+  "arms": {
+    "control": { "exposures": 500, "conversions": 50, "errors": 5 },
+    "Variant_1": { "exposures": 500, "conversions": 90, "errors": 40 }
+  },
+  "generatedAt": "2026-11-28T08:00:00Z"
+}

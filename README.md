@@ -94,7 +94,7 @@ node sim/simulate.mjs --env-key "$FLAGSMITH_ENV_KEY" --flag checkout_button \
   --rates control=0.10,variant_b=0.16 --errors variant_b=0.40 --seed 42
 ```
 
-Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, `--seed` makes a run repeatable, and `--json <path>` writes a tally file for `guard --from-json`. `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
+Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, `--seed` makes a run repeatable, and `--json <path>` writes a tally file for `guard --from-json`. `--dry-run` still calls `getExperimentFlag` and tallies locally, but initialises the SDK with `enableEvents: false` and no `eventProcessorConfig`, so no events are sent. `examples/bad-tally.sample.json` shows the tally shape, and `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
 
 ### How Flagsmith is used
 
@@ -110,7 +110,7 @@ npm ci          # the prepare script builds dist/
 npm test        # tsc + node:test (CLI checks and simulator helpers)
 ```
 
-On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. Never commit environment keys or webhook URLs; pass them via the config sources above at runtime.
+On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. Never commit environment keys or webhook URLs; pass them via the config sources above at runtime. `.gitignore` excludes `flight-check.json`, `.env`, `brain*.md` and `*-tally.json`.
 
 ## Limitations
 

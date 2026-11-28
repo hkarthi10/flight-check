@@ -1,2 +1,6 @@
 node_modules
 dist
+*-tally.json
+brain*.md
+flight-check.json
+.env
