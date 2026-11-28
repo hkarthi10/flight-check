@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { authFailureMessage, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "../sim/sim-helpers.mjs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { authFailureMessage, buildTallyPayload, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys, writeTallyJson } from "../sim/sim-helpers.mjs";
 
 test("rates match arm names case-insensitively", () => {
   const rates = parseRateMap("control=0.10,VARIANT_B=0.16");
@@ -37,6 +40,27 @@ test("init failure names the local API, Docker check and error message", () => {
 test("unauthorised status points at the environment key", () => {
   assert.equal(authFailureMessage(401), "HTTP 401: check the environment key.");
   assert.equal(authFailureMessage(403), "HTTP 403: check the environment key.");
+});
+
+test("tally JSON contains flag, event, arms and generatedAt", async () => {
+  const arms = { control: { exposures: 2, conversions: 1, errors: 0 } };
+  const payload = buildTallyPayload("checkout_button", "purchase", arms, "2026-11-28T00:00:00.000Z");
+  assert.deepEqual(payload, {
+    flag: "checkout_button",
+    event: "purchase",
+    arms,
+    generatedAt: "2026-11-28T00:00:00.000Z",
+  });
+  assert.ok(!Number.isNaN(Date.parse(buildTallyPayload("f", "e", {}).generatedAt)));
+
+  const dir = await mkdtemp(join(tmpdir(), "flight-check-"));
+  try {
+    const file = join(dir, "tally.json");
+    await writeTallyJson(file, payload);
+    assert.deepEqual(JSON.parse(await readFile(file, "utf8")), payload);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("seeded RNG produces the same sequence", () => {

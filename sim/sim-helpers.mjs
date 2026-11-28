@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+
 export function parseRateMap(input = "") {
   return Object.fromEntries(
     String(input || "")
@@ -28,6 +30,14 @@ export function initFailureMessage(api, error) {
 
 export function authFailureMessage(status) {
   return `HTTP ${status}: check the environment key.`;
+}
+
+export function buildTallyPayload(flag, event, arms, generatedAt = new Date().toISOString()) {
+  return { flag, event, arms, generatedAt };
+}
+
+export async function writeTallyJson(path, payload) {
+  await writeFile(path, JSON.stringify(payload, null, 2) + "\n", "utf8");
 }
 
 export function makeRng(seed) {

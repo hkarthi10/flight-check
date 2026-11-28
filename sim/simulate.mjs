@@ -3,9 +3,9 @@
 //   node sim/simulate.mjs --env-key <CLIENT_SIDE_KEY> --flag checkout_button --users 300
 // Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
 //           --event purchase  --rates control=0.10,variant_b=0.16
-//           --errors variant_b=0.40  --seed 42  --verbose
+//           --errors variant_b=0.40  --seed 42  --verbose  --json demo-tally.json
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
-import { authFailureMessage, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
+import { authFailureMessage, buildTallyPayload, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys, writeTallyJson } from "./sim-helpers.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => {
@@ -91,5 +91,9 @@ const unmatchedErrors = unmatchedRateKeys(errorRates, armsSeen);
 if (unmatchedErrors.length)
   console.error(`\nWARNING: --errors keys matched no arm: ${unmatchedErrors.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
+if (args.json) {
+  await writeTallyJson(args.json, buildTallyPayload(flagName, eventName, tally));
+  console.log(`Wrote tally JSON to ${args.json}`);
+}
 if (!canClose) await new Promise((resolve) => setTimeout(resolve, 250));
 process.exit(0);
