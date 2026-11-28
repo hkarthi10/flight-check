@@ -88,7 +88,7 @@ npx flight-check plan --baseline 0.05 --lift 0.2 --daily 400
 Evaluates a per-arm bad-event rate, then reports healthy/unhealthy to Feature Health through the Webhook provider.
 
 ```bash
-npx flight-check guard --exposures 500 --bad 40 --arm variant_b --min 100 \
+npx flight-check guard --exposures 500 --bad 40 --arm Variant_1 --min 100 \
   --feature checkout_button --webhook-url "$FLAGSMITH_HEALTH_WEBHOOK" \
   --environment Development
 ```
@@ -102,15 +102,22 @@ npx flight-check guard --exposures 500 --bad 40 --arm variant_b --min 100 \
 ```bash
 node sim/simulate.mjs --env-key "$FLAGSMITH_ENV_KEY" --flag checkout_button \
   --users 300 --event purchase \
-  --rates control=0.10,variant_b=0.16 --errors variant_b=0.40 --seed 42
+  --rates control=0.10,Variant_1=0.16 --errors Variant_1=0.40 --seed 42
 ```
 
 Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, `--seed` makes a run repeatable, and `--json <path>` writes a tally file for `guard --from-json`. `--dry-run` still calls `getExperimentFlag` and tallies locally, but initialises the SDK with `enableEvents: false` and no `eventProcessorConfig`, so no events are sent. `examples/bad-tally.sample.json` shows the tally shape, and `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
 
 ### How Flagsmith is used
 
-- **Self-hosted Docker:** `flagsmith-local/docker-compose.yml` runs the API, Postgres and task processor with `EXPERIMENTATION_ENABLED=true`. The UI is at `http://localhost:8000`, the SDK API at `http://localhost:8000/api/v1/`, and the events URL at `http://localhost:8000/api/` (the SDK appends `v1/events`).
-- **Experiments:** the `checkout_button` multivariate flag has `control` and `variant_b` arms in a running experiment. Flagsmith allocates variants per identity; `getExperimentFlag` records an exposure only when the identity is enrolled and flags came from the server.
+- **Self-hosted Docker:** follow the [official Docker guide](https://docs.flagsmith.com/deployment-self-hosting/hosting-guides/docker):
+
+  ```bash
+  curl.exe -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
+  docker compose up
+  ```
+
+  The UI is at `http://localhost:8000`, the SDK API at `http://localhost:8000/api/v1/`, and the events URL at `http://localhost:8000/api/` (the SDK appends `v1/events`).
+- **Experiments:** the `checkout_button` multivariate flag has `control` and `Variant_1` arms in a running experiment. Flagsmith allocates variants per identity; `getExperimentFlag` records an exposure only when the identity is enrolled and flags came from the server.
 - **SDK events:** the sample app and simulator initialise with `enableEvents: true` and `eventProcessorConfig.eventsApiUrl`, identify the user, call `getExperimentFlag`, `trackEvent`, and `flushEvents`. Events POST to `<eventsApiUrl>v1/events` with the `X-Environment-Key` header and epoch-millisecond timestamps. `doctor` sends a synthetic event in exactly that shape.
 - **Feature Health webhook:** configure the Webhook provider in Project Settings > Feature Health, then `guard` posts `{feature, status, environment, reason}` so the flag shows Healthy/Unhealthy in Flagsmith's Health tab. This is monitoring only; Release Pipelines can use Feature Health as a kill switch.
 
