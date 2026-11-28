@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRateMap, rateForArm, unmatchedRateKeys } from "../sim/sim-helpers.mjs";
+import { makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "../sim/sim-helpers.mjs";
 
 test("rates match arm names case-insensitively", () => {
   const rates = parseRateMap("control=0.10,VARIANT_B=0.16");
@@ -27,4 +27,13 @@ test("unmatched --errors keys are reported", () => {
   const errors = parseRateMap("VARIANT_B=0.4,typo=0.5");
   assert.deepEqual(unmatchedRateKeys(errors, ["variant_b"]), ["typo"]);
   assert.deepEqual(unmatchedRateKeys(errors, ["VARIANT_B", "typo"]), []);
+});
+
+test("seeded RNG produces the same sequence", () => {
+  const first = makeRng(42);
+  const second = makeRng(42);
+  const other = makeRng(43);
+  const sequence = [first(), first(), first()];
+  assert.deepEqual([second(), second(), second()], sequence);
+  assert.notDeepEqual([other(), other(), other()], sequence);
 });

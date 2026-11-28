@@ -3,9 +3,9 @@
 //   node sim/simulate.mjs --env-key <CLIENT_SIDE_KEY> --flag checkout_button --users 300
 // Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
 //           --event purchase  --rates control=0.10,variant_b=0.16
-//           --errors variant_b=0.40  --verbose
+//           --errors variant_b=0.40  --seed 42  --verbose
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
-import { parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
+import { makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => {
@@ -28,6 +28,8 @@ const verbose = args.verbose === "true";
 const rates = parseRateMap(args.rates);
 const errorRates = parseRateMap(args.errors);
 const baseRate = 0.1;
+const rng = makeRng(args.seed === undefined ? undefined : Number(args.seed));
+if (args.seed !== undefined) console.log(`Seed: ${args.seed}`);
 const runId = Date.now().toString(36);
 
 const tally = {};
@@ -51,11 +53,11 @@ for (let i = 1; i <= users; i++) {
   const arm = String(flag.variant ?? flag.value ?? "unknown");
   tally[arm] ??= { exposures: 0, conversions: 0, errors: 0 };
   tally[arm].exposures++;
-  if (Math.random() < (rateForArm(rates, arm) ?? baseRate)) {
+  if (rng() < (rateForArm(rates, arm) ?? baseRate)) {
     fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].conversions++;
   }
-  if (Math.random() < (rateForArm(errorRates, arm) ?? 0)) {
+  if (rng() < (rateForArm(errorRates, arm) ?? 0)) {
     fs.trackEvent("checkout_error", { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].errors++;
   }
