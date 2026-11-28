@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { plan } from "./plan.js";
 import { checkBatchSize, checkEventsUrl, checkTimestamp, MANUAL_CHECKLIST, type CheckResult } from "./checks.js";
-import { evaluateGuardrail } from "./guard.js";
+import { runGuard } from "./guard-command.js";
 import { sendProbeEvent } from "./roundtrip.js";
-import { buildHealthPayload, postHealth } from "./health.js";
 
 function flags(argv: string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -23,9 +22,11 @@ function usage() {
       Check a self-hosted Flagsmith Experimentation setup.
   plan --baseline 0.05 --lift 0.2 --daily 400 [--arms 2]
       Estimate sample size and days to a decision.
-  guard --exposures 500 --bad 40 [--max-rate 0.05] [--min 100] [--arm variant_b]
+  guard --from-json <tally.json> [--error-arm <name>]
+        or --exposures 500 --bad 40 [--arm variant_b]
+        [--max-rate 0.05] [--min 100]
         [--feature checkout_button --webhook-url <Feature Health webhook> [--environment Development]]
-      Evaluate a guardrail; with --webhook-url, report healthy/unhealthy to Flagsmith Feature Health.`);
+      Evaluate guardrails per arm; with --webhook-url, report healthy/unhealthy to Feature Health.`);
 }
 
 async function main() {
@@ -56,18 +57,18 @@ async function main() {
     const r = plan({ baseline: Number(f.baseline), relativeLift: Number(f.lift), dailyVisitors: Number(f.daily), arms: f.arms ? Number(f.arms) : 2 });
     console.log(`Per arm: ${r.perArm}\nTotal: ${r.total}\nEstimated days: ${r.days}\n(Rough frequentist estimate; Flagsmith's engine is Bayesian.)`);
   } else if (cmd === "guard") {
-    const d = evaluateGuardrail(
-      { arm: f.arm ?? "variant", exposures: Number(f.exposures), badEvents: Number(f.bad) },
-      { maxBadRate: Number(f["max-rate"] ?? 0.05), minExposures: Number(f.min ?? 100) },
-    );
-    console.log(`${d.breached ? "BREACH" : "OK"} (${d.arm}): ${d.reason}`);
-    const hook = f["webhook-url"] ?? process.env.FLAGSMITH_HEALTH_WEBHOOK;
-    const sampleOk = Number(f.exposures) >= Number(f.min ?? 100);
-    if (hook && f.feature && sampleOk) {
-      const r = await postHealth(hook, buildHealthPayload(d, f.feature, { environment: f.environment }));
-      console.log(`Feature Health: reported ${d.breached ? "unhealthy" : "healthy"} for "${f.feature}" -> HTTP ${r.status}${r.ok ? "" : " " + r.text}`);
-    } else if (hook && !f.feature) console.log("Feature Health: pass --feature <flag name> to report.");
-    process.exitCode = d.breached ? 1 : 0;
+    process.exitCode = await runGuard({
+      fromJson: f["from-json"],
+      errorArm: f["error-arm"],
+      arm: f.arm,
+      exposures: f.exposures,
+      bad: f.bad,
+      maxRate: f["max-rate"],
+      min: f.min,
+      feature: f.feature,
+      webhookUrl: f["webhook-url"] ?? process.env.FLAGSMITH_HEALTH_WEBHOOK,
+      environment: f.environment,
+    });
     return;
   } else usage();
 }

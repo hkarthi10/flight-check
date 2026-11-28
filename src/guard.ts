@@ -20,6 +20,19 @@ export interface GuardrailDecision {
   reason: string;
 }
 
+export interface TallyArmStats {
+  exposures: number;
+  conversions?: number;
+  errors: number;
+}
+
+export interface TallyFile {
+  flag?: string;
+  event?: string;
+  arms: Record<string, TallyArmStats>;
+  generatedAt?: string;
+}
+
 export function evaluateGuardrail(stats: ArmStats, cfg: GuardrailConfig): GuardrailDecision {
   const rate = stats.exposures === 0 ? 0 : stats.badEvents / stats.exposures;
   if (stats.exposures < cfg.minExposures)
@@ -27,6 +40,26 @@ export function evaluateGuardrail(stats: ArmStats, cfg: GuardrailConfig): Guardr
   if (rate > cfg.maxBadRate)
     return { arm: stats.arm, breached: true, rate, reason: `Bad-event rate ${(rate * 100).toFixed(1)}% exceeds ${(cfg.maxBadRate * 100).toFixed(1)}%.` };
   return { arm: stats.arm, breached: false, rate, reason: "Within guardrail." };
+}
+
+/** One decision per arm of a simulator tally file, with errors/exposures as the bad-event rate. */
+export function decisionsFromTally(tally: unknown, cfg: GuardrailConfig): GuardrailDecision[] {
+  const arms = (tally as { arms?: unknown } | null)?.arms;
+  if (!arms || typeof arms !== "object" || Array.isArray(arms)) throw new Error("tally file has no arms object");
+  return Object.entries(arms).map(([arm, value]) => {
+    const stats = (value ?? {}) as Partial<TallyArmStats>;
+    return evaluateGuardrail(
+      { arm, exposures: Number(stats.exposures ?? 0), badEvents: Number(stats.errors ?? 0) },
+      cfg,
+    );
+  });
+}
+
+/** Prefer --error-arm, then a breached arm, then the first arm for Feature Health. */
+export function pickHealthDecision(decisions: GuardrailDecision[], errorArm?: string): GuardrailDecision | undefined {
+  if (!decisions.length) return undefined;
+  const named = errorArm ? decisions.find((d) => d.arm.toLowerCase() === errorArm.toLowerCase()) : undefined;
+  return named ?? decisions.find((d) => d.breached) ?? decisions[0];
 }
 
 /** Wire these to the Flagsmith Admin API / CLI after the spike. */

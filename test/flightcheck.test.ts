@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkBatchSize, checkEventsUrl, checkTimestamp, eventsEndpoint } from "../src/checks.js";
 import { plan, samplePerArm } from "../src/plan.js";
-import { evaluateGuardrail, killVariant, type FlagsmithAdmin } from "../src/guard.js";
+import { decisionsFromTally, evaluateGuardrail, killVariant, pickHealthDecision, type FlagsmithAdmin } from "../src/guard.js";
+import { runGuard } from "../src/guard-command.js";
 
 test("events URL: missing defaults to Cloud -> fail", () => {
   assert.equal(checkEventsUrl(undefined, "http://localhost:8000/api/v1").severity, "fail");
@@ -35,6 +36,51 @@ test("guardrail decisions", () => {
   assert.equal(evaluateGuardrail({ arm: "b", exposures: 500, badEvents: 40 }, cfg).breached, true);
   assert.equal(evaluateGuardrail({ arm: "b", exposures: 500, badEvents: 10 }, cfg).breached, false);
 });
+test("tally JSON yields one decision per arm and picks the breached arm", () => {
+  const tally = {
+    flag: "checkout_button",
+    event: "purchase",
+    arms: {
+      control: { exposures: 500, conversions: 50, errors: 10 },
+      Variant_1: { exposures: 500, conversions: 90, errors: 120 },
+    },
+    generatedAt: "2026-11-28T00:00:00.000Z",
+  };
+  const decisions = decisionsFromTally(tally, { maxBadRate: 0.05, minExposures: 100 });
+  assert.deepEqual(
+    decisions.map((d) => [d.arm, d.breached, d.rate]),
+    [
+      ["control", false, 0.02],
+      ["Variant_1", true, 0.24],
+    ],
+  );
+  assert.equal(pickHealthDecision(decisions)?.arm, "Variant_1");
+  assert.equal(pickHealthDecision(decisions, "variant_1")?.arm, "Variant_1");
+});
+
+test("guard --from-json prints one line per arm and exits 1 on breach", async () => {
+  const lines: string[] = [];
+  const code = await runGuard(
+    { fromJson: "tally.json" },
+    {
+      readFile: async () =>
+        JSON.stringify({ arms: { control: { exposures: 200, errors: 2 }, Variant_1: { exposures: 200, errors: 60 } } }),
+      log: (line) => void lines.push(line),
+    },
+  );
+  assert.equal(code, 1);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^OK \(control\):/);
+  assert.match(lines[1], /^BREACH \(Variant_1\):/);
+});
+
+test("guard --exposures/--bad mode still works", async () => {
+  const lines: string[] = [];
+  const code = await runGuard({ exposures: "500", bad: "40", arm: "variant_b" }, { log: (line) => void lines.push(line) });
+  assert.equal(code, 1);
+  assert.match(lines[0], /^BREACH \(variant_b\):/);
+});
+
 test("kill order: rollout to 0 BEFORE pause", async () => {
   const calls: string[] = [];
   const admin: FlagsmithAdmin = {
