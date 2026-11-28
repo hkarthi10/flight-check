@@ -41,7 +41,7 @@ The doctor checks the API URL, GET reachability, events URL, timestamp window an
 
 ## Advanced: plan and guard
 
-**Works with any Flagsmith SDK.** `doctor` only speaks HTTP to the events endpoint (`POST <eventsUrl>v1/events` with `X-Environment-Key`); it does not import an SDK, and it leaves Flagsmith's allocation and Bayesian results engine alone.
+Uses the same events endpoint as the SDKs; event shape verified against the JS SDK 12.6.0 only. `doctor` only speaks HTTP to the events endpoint (`POST <eventsUrl>v1/events` with `X-Environment-Key`); it does not import an SDK, and it leaves Flagsmith's allocation and Bayesian results engine alone.
 
 ### Setup and configuration
 
