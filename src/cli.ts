@@ -33,7 +33,11 @@ async function main() {
   const f = flags(rest);
   if (cmd === "doctor") {
     const apiUrl = f["api-url"] ?? process.env.FLAGSMITH_API_URL;
-    if (!apiUrl) return console.error("Provide --api-url or FLAGSMITH_API_URL"), process.exit(2);
+    if (!apiUrl) {
+      console.error("Provide --api-url or FLAGSMITH_API_URL");
+      process.exitCode = 2;
+      return;
+    }
     const results = [
       checkEventsUrl(f["events-url"] ?? process.env.FLAGSMITH_EVENTS_URL, apiUrl),
       checkTimestamp(new Date()),
@@ -46,7 +50,8 @@ async function main() {
     results.forEach(show);
     console.log("\nManual checklist (cannot be detected remotely):");
     MANUAL_CHECKLIST.forEach((m) => console.log(`  [ ] ${m}`));
-    process.exit(results.some((r) => r.severity === "fail") ? 1 : 0);
+    process.exitCode = results.some((r) => r.severity === "fail") ? 1 : 0;
+    return;
   } else if (cmd === "plan") {
     const r = plan({ baseline: Number(f.baseline), relativeLift: Number(f.lift), dailyVisitors: Number(f.daily), arms: f.arms ? Number(f.arms) : 2 });
     console.log(`Per arm: ${r.perArm}\nTotal: ${r.total}\nEstimated days: ${r.days}\n(Rough frequentist estimate; Flagsmith's engine is Bayesian.)`);
@@ -62,7 +67,8 @@ async function main() {
       const r = await postHealth(hook, buildHealthPayload(d, f.feature, { environment: f.environment }));
       console.log(`Feature Health: reported ${d.breached ? "unhealthy" : "healthy"} for "${f.feature}" -> HTTP ${r.status}${r.ok ? "" : " " + r.text}`);
     } else if (hook && !f.feature) console.log("Feature Health: pass --feature <flag name> to report.");
-    process.exit(d.breached ? 1 : 0);
+    process.exitCode = d.breached ? 1 : 0;
+    return;
   } else usage();
 }
 main();

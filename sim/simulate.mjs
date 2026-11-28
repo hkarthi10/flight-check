@@ -58,4 +58,5 @@ for (let i = 1; i <= users; i++) {
 }
 console.log("\nSimulated:", JSON.stringify(tally, null, 2));
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
+await new Promise((resolve) => setTimeout(resolve, 250));
 process.exit(0);
