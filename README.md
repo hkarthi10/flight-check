@@ -1,6 +1,6 @@
 # flight-check
 
-Self-hosted Flagsmith Experiments can look healthy while their events never arrive. SDKs default to Flagsmith Cloud, and events with bad timestamps or oversized batches are rejected and eventually dropped. Flight Check probes the event pipeline and reports a per-arm guardrail to Feature Health so a bad variant is visible.
+Self-hosted Flagsmith experiments can look healthy while their events never arrive. Flight Check probes the event pipeline on a local instance; Feature Health reporting is implemented per the documented webhook schema but not yet verified on a live instance.
 
 ```bash
 npx flight-check init
