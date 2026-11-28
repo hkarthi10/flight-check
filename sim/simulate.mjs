@@ -34,6 +34,7 @@ const runId = Date.now().toString(36);
 
 const tally = {};
 let notEnrolled = 0;
+let canClose = true;
 for (let i = 1; i <= users; i++) {
   const fs = createFlagsmithInstance();
   let firstStatus;
@@ -77,6 +78,8 @@ for (let i = 1; i <= users; i++) {
     tally[arm].errors++;
   }
   await fs.flushEvents();
+  if (typeof fs.close === "function") await fs.close(1000);
+  else canClose = false;
 }
 console.log("\nSimulated:", JSON.stringify(tally, null, 2));
 const armsSeen = Object.keys(tally);
@@ -88,5 +91,5 @@ const unmatchedErrors = unmatchedRateKeys(errorRates, armsSeen);
 if (unmatchedErrors.length)
   console.error(`\nWARNING: --errors keys matched no arm: ${unmatchedErrors.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
-await new Promise((resolve) => setTimeout(resolve, 250));
+if (!canClose) await new Promise((resolve) => setTimeout(resolve, 250));
 process.exit(0);
