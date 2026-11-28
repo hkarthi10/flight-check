@@ -1,6 +1,6 @@
-// Report guardrail results into Flagsmith's own Feature Health, via the "Webhook" provider
-// (Project Settings > Feature Health). Payload follows the documented WebhookEvent schema:
-// required: feature, status ("healthy" | "unhealthy"); optional: environment, reason{text_blocks,url_blocks}.
+// Feature Health needs a report in its WebhookEvent shape so an unhealthy arm is visible
+// in Flagsmith's Health tab. This module builds that payload from a guardrail decision and
+// posts it to the configured Webhook provider.
 import type { GuardrailDecision } from "./guard.js";
 
 export interface HealthPayload {

@@ -1,6 +1,6 @@
-// Live probe: sends one custom event to the events endpoint exactly the way the
-// Flagsmith JS client 12.4.0 does (POST {events:[...]} + X-Environment-Key header).
-// Payload shape verified from the SDK source; server acceptance is verified by running this.
+// This module sends one synthetic event in the shape of the pinned Flagsmith JS client.
+// It proves that the self-hosted events endpoint accepts an authenticated event, which
+// static checks cannot; running it against your server is the verification step.
 import { eventsEndpoint, type CheckResult } from "./checks.js";
 
 export interface ProbeOptions {

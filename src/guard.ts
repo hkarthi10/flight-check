@@ -1,3 +1,7 @@
+// Guardrails turn simulator tallies into per-arm decisions before a bad variant ships.
+// The pure functions stay easy to test offline; Admin API calls remain behind an interface
+// because the live kill sequence is not wired up yet.
+
 export interface ArmStats {
   arm: string;
   exposures: number;

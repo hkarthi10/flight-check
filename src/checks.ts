@@ -1,5 +1,6 @@
-// Pure, offline checks based on documented self-hosting behaviour
-// (docs.flagsmith.com/experimentation/self-hosting).
+// Offline checks catch setup mistakes before any traffic is sent. They encode the
+// documented Flagsmith event limits and the Cloud-versus-self-hosted events URL trap
+// so doctor can fail fast without needing a running server.
 
 export type Severity = "ok" | "warn" | "fail" | "skip";
 export interface CheckResult {
