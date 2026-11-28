@@ -18,7 +18,8 @@ const args = Object.fromEntries(
 const envKey = args["env-key"] ?? process.env.FLAGSMITH_ENV_KEY;
 const flagName = args.flag;
 if (!envKey || !flagName) {
-  console.error("Need --env-key (client-side environment key) and --flag <flag name>");
+  const missing = [!envKey && "--env-key", !flagName && "--flag"].filter(Boolean).join(" and ");
+  console.error(`Cannot start simulator: ${missing} missing. Pass a client-side key and flag name, e.g. --env-key KEY --flag checkout_button.`);
   process.exit(2);
 }
 const api = args.api ?? "http://localhost:8000/api/v1/";
@@ -89,10 +90,14 @@ const armsSeen = Object.keys(tally);
 console.log(`Arms seen: ${armsSeen.length ? armsSeen.join(", ") : "(none)"}`);
 const unmatched = unmatchedRateKeys(rates, armsSeen);
 if (unmatched.length)
-  console.error(`\nWARNING: --rates keys matched no arm: ${unmatched.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
+  console.error(
+    `\nWARNING: --rates keys matched no arm: ${unmatched.join(", ")} (active arms: ${armsSeen.join(", ") || "(none)"}). Fix the arm names or remove those keys, then rerun.`,
+  );
 const unmatchedErrors = unmatchedRateKeys(errorRates, armsSeen);
 if (unmatchedErrors.length)
-  console.error(`\nWARNING: --errors keys matched no arm: ${unmatchedErrors.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
+  console.error(
+    `\nWARNING: --errors keys matched no arm: ${unmatchedErrors.join(", ")} (active arms: ${armsSeen.join(", ") || "(none)"}). Fix the arm names or remove those keys, then rerun.`,
+  );
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
 if (args.json) {
   await writeTallyJson(args.json, buildTallyPayload(flagName, eventName, tally));

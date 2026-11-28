@@ -123,7 +123,7 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
     }, { log, error });
   }
 
-  error(usage());
+  error(`Unknown command "${cmd}". Run \`flight-check\` for the available commands.\n${usage()}`);
   return 2;
 }
 
@@ -132,7 +132,9 @@ if (entry && entry === fileURLToPath(import.meta.url)) {
   runCli(process.argv.slice(2)).then(
     (code) => void (process.exitCode = code),
     (e: unknown) => {
-      console.error((e as Error).message);
+      console.error(
+        `Flight Check failed: ${(e as Error).message}. Check the command and option values, then retry; if it keeps failing, report this output.`,
+      );
       process.exitCode = 1;
     },
   );

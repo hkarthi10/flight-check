@@ -34,7 +34,10 @@ export function evaluateGuardrail(stats: ArmStats, cfg: GuardrailConfig): Guardr
 /** One decision per arm of a simulator tally file, with errors/exposures as the bad-event rate. */
 export function decisionsFromTally(tally: unknown, cfg: GuardrailConfig): GuardrailDecision[] {
   const arms = (tally as { arms?: unknown } | null)?.arms;
-  if (!arms || typeof arms !== "object" || Array.isArray(arms)) throw new Error("tally file has no arms object");
+  if (!arms || typeof arms !== "object" || Array.isArray(arms))
+    throw new Error(
+      'Tally JSON has no "arms" object. Generate it with `node sim/simulate.mjs ... --json tally.json`, or add an "arms" map keyed by arm name, then rerun guard.',
+    );
   return Object.entries(arms).map(([arm, value]) => {
     const stats = (value ?? {}) as Partial<TallyArmStats>;
     return evaluateGuardrail(

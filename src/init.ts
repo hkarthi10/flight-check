@@ -84,7 +84,9 @@ async function runPlaceholder(cwd: string, force: boolean, io: Required<InitIO>)
   try {
     await writeFile(configPath, TEMPLATE, { flag: force ? "w" : "wx" });
   } catch (e) {
-    io.error(`Could not write flight-check.json: ${(e as Error).message}`);
+    io.error(
+      `Could not write flight-check.json in ${cwd}: ${(e as Error).message}. Check directory permissions or choose a writable cwd, then retry.`,
+    );
     return 1;
   }
   await ignoreEntry(cwd, "flight-check.json", CONFIG_REMINDER, io.log);

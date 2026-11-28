@@ -34,12 +34,12 @@ test("unmatched --errors keys are reported", () => {
 
 test("init failure names the local API, Docker check and error message", () => {
   const msg = initFailureMessage("http://localhost:8000/api/v1/", new Error("fetch failed"));
-  assert.equal(msg, "Cannot reach Flagsmith at http://localhost:8000/api/v1/. Is Docker running? (docker ps) fetch failed");
+  assert.equal(msg, "Cannot reach Flagsmith at http://localhost:8000/api/v1/ (fetch failed). Check `docker ps`, start Flagsmith, then rerun.");
 });
 
 test("unauthorised status points at the environment key", () => {
-  assert.equal(authFailureMessage(401), "HTTP 401: check the environment key.");
-  assert.equal(authFailureMessage(403), "HTTP 403: check the environment key.");
+  assert.equal(authFailureMessage(401), "HTTP 401: the environment key was rejected. Check FLAGSMITH_ENV_KEY (client-side key), then rerun with --env-key.");
+  assert.equal(authFailureMessage(403), "HTTP 403: the environment key was rejected. Check FLAGSMITH_ENV_KEY (client-side key), then rerun with --env-key.");
 });
 
 test("tally JSON contains flag, event, arms and generatedAt", async () => {

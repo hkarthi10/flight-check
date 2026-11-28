@@ -3,10 +3,10 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
 if (-not $env:FLAGSMITH_ENV_KEY) {
-  throw "Set FLAGSMITH_ENV_KEY to the client-side environment key before running the demo."
+  throw "Demo cannot start: FLAGSMITH_ENV_KEY is not set. Set it to the client-side environment key, then rerun scripts/demo.ps1."
 }
 if (-not $env:FLAGSMITH_HEALTH_WEBHOOK) {
-  throw "Set FLAGSMITH_HEALTH_WEBHOOK to the Feature Health webhook before running the demo."
+  throw "Demo cannot start: FLAGSMITH_HEALTH_WEBHOOK is not set. Set it to the Feature Health webhook URL, then rerun scripts/demo.ps1."
 }
 
 $api = "http://localhost:8000/api/v1"
@@ -20,7 +20,7 @@ function Pause-Step {
 function Confirm-RealRun {
   $answer = Read-Host -Prompt "This sends real events. Continue? (y/N)"
   if ($answer -notmatch "^[yY]$") {
-    throw "Aborted before sending real events."
+    throw "Aborted before sending real events. Rerun and answer y at the confirmation prompt to send them."
   }
 }
 

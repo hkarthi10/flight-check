@@ -43,7 +43,9 @@ export async function runGuard(f: GuardFlags, deps: GuardDeps = {}): Promise<num
           ),
         ];
   } catch (e) {
-    error(`Could not read guardrail input: ${(e as Error).message}`);
+    error(
+      `Could not read guardrail input ${f.fromJson ? `from ${f.fromJson}` : "from --exposures/--bad flags"}: ${(e as Error).message}. Check the path and JSON shape (an "arms" object is required), then retry.`,
+    );
     return 1;
   }
 
@@ -53,10 +55,20 @@ export async function runGuard(f: GuardFlags, deps: GuardDeps = {}): Promise<num
     const report = pickHealthDecision(decisions, f.errorArm);
     if (report) {
       const r = await post(f.webhookUrl, buildHealthPayload(report, f.feature, { environment: f.environment }));
-      log(`Feature Health: reported ${report.breached ? "unhealthy" : "healthy"} for "${f.feature}" -> HTTP ${r.status}${r.ok ? "" : " " + r.text}`);
-    } else error("Feature Health: no arms to report.");
+      if (r.ok) {
+        log(`Feature Health: reported ${report.breached ? "unhealthy" : "healthy"} for "${f.feature}" -> HTTP ${r.status}`);
+      } else {
+        error(
+          `Feature Health: report for "${f.feature}" failed with HTTP ${r.status} (${r.text}). Check --webhook-url and the Webhook provider in Project Settings > Feature Health, then retry.`,
+        );
+      }
+    } else {
+      error(
+        'Feature Health: no arms to report, so nothing was sent. Pass a tally with a non-empty "arms" object (or use --exposures/--bad) before using --feature/--webhook-url.',
+      );
+    }
   } else if (f.webhookUrl && !f.feature) {
-    log("Feature Health: pass --feature <flag name> to report.");
+    log("Feature Health: --webhook-url was supplied without --feature, so no report was sent. Add --feature <flag name> to report.");
   }
   return decisions.some((d) => d.breached) ? 1 : 0;
 }

@@ -25,11 +25,11 @@ export function unmatchedRateKeys(rates, arms) {
 
 export function initFailureMessage(api, error) {
   const detail = error instanceof Error ? error.message : String(error);
-  return `Cannot reach Flagsmith at ${api}. Is Docker running? (docker ps) ${detail}`;
+  return `Cannot reach Flagsmith at ${api} (${detail}). Check \`docker ps\`, start Flagsmith, then rerun.`;
 }
 
 export function authFailureMessage(status) {
-  return `HTTP ${status}: check the environment key.`;
+  return `HTTP ${status}: the environment key was rejected. Check FLAGSMITH_ENV_KEY (client-side key), then rerun with --env-key.`;
 }
 
 export function buildTallyPayload(flag, event, arms, generatedAt = new Date().toISOString()) {
