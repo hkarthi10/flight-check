@@ -57,7 +57,7 @@ flight-check guard --exposures 500 --bad 40 --arm variant_b --min 100 \
   --environment Development
 ```
 
-`--webhook-url` may come from `FLAGSMITH_HEALTH_WEBHOOK`. The Admin API kill sequence (rollout to 0%, then pause) is implemented behind an interface in `src/guard.ts` but is **not** wired to the live API yet.
+`--webhook-url` may come from `FLAGSMITH_HEALTH_WEBHOOK`. `guard --from-json <tally.json>` evaluates every arm in a simulator tally; `--error-arm <name>` picks the arm reported to Feature Health. The Admin API kill sequence (rollout to 0%, then pause) is implemented behind an interface in `src/guard.ts` but is **not** wired to the live API yet.
 
 ### simulator
 
@@ -69,7 +69,7 @@ node sim/simulate.mjs --env-key "$FLAGSMITH_ENV_KEY" --flag checkout_button \
   --rates control=0.10,variant_b=0.16 --errors variant_b=0.40 --seed 42
 ```
 
-Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, and `--seed` makes a run repeatable. `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
+Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, `--seed` makes a run repeatable, and `--json <path>` writes a tally file for `guard --from-json`. `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
 
 ## How Flagsmith is used
 
@@ -83,6 +83,10 @@ Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produ
 ```bash
 npm test        # tsc + node:test (CLI checks and simulator helpers)
 ```
+
+## Limitations
+
+- `guard` currently reads a tally file written by the simulator; it does not yet read live results from Flagsmith or end experiments (the Admin API kill sequence remains interface-only).
 
 ## License
 
