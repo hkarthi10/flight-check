@@ -59,11 +59,24 @@ npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
 npx flight-check --json   # machine-readable results
 ```
 
-The example workflow in `examples/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets; copy it into `.github/workflows/` to use it. To run in a container, build the included `Dockerfile` and mount the directory containing your config:
+The example workflow in `examples/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets; copy it into `.github/workflows/` to use it.
+
+### Docker image (untested)
+
+The Docker image has not been tested against a host Flagsmith instance. A container needs `host.docker.internal` to reach Flagsmith on the host.
+
+bash:
 
 ```bash
 docker build -t flight-check .
-docker run --rm -v "$PWD:/work" flight-check --ci
+docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD:/work" flight-check --ci
+```
+
+PowerShell:
+
+```powershell
+docker build -t flight-check .
+docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}:/work" flight-check --ci
 ```
 
 ### doctor
