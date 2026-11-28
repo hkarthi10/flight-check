@@ -1,7 +1,3 @@
-// Guardrail logic. The decision function is pure and tested.
-// The Flagsmith calls are behind an interface so they can be wired up after the
-// Friday-night spike confirms the real Admin API / CLI endpoints.
-
 export interface ArmStats {
   arm: string;
   exposures: number;
@@ -24,13 +20,6 @@ export interface TallyArmStats {
   exposures: number;
   conversions?: number;
   errors: number;
-}
-
-export interface TallyFile {
-  flag?: string;
-  event?: string;
-  arms: Record<string, TallyArmStats>;
-  generatedAt?: string;
 }
 
 export function evaluateGuardrail(stats: ArmStats, cfg: GuardrailConfig): GuardrailDecision {
@@ -62,11 +51,11 @@ export function pickHealthDecision(decisions: GuardrailDecision[], errorArm?: st
   return named ?? decisions.find((d) => d.breached) ?? decisions[0];
 }
 
-/** Wire these to the Flagsmith Admin API / CLI after the spike. */
+/** Wire these to the Flagsmith Admin API / CLI once the endpoints are confirmed. */
 export interface FlagsmithAdmin {
-  // TODO(spike): confirm endpoint + payload for lowering a variant's rollout.
+  // TODO: confirm endpoint + payload for lowering a variant's rollout.
   setVariantRolloutPercent(flag: string, arm: string, percent: number): Promise<void>;
-  // TODO(spike): confirm endpoint for pausing an experiment.
+  // TODO: confirm endpoint for pausing an experiment.
   pauseExperiment(experimentId: string): Promise<void>;
 }
 
