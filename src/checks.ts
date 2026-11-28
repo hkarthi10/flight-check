@@ -1,7 +1,7 @@
 // Pure, offline checks based on documented self-hosting behaviour
 // (docs.flagsmith.com/experimentation/self-hosting).
 
-export type Severity = "ok" | "warn" | "fail";
+export type Severity = "ok" | "warn" | "fail" | "skip";
 export interface CheckResult {
   name: string;
   severity: Severity;

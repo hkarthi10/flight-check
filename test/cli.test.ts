@@ -132,6 +132,55 @@ test("doctor prints fix hints and ends with a verdict line", async () => {
   assert.equal(formatDoctorText(ready, { ci: true }).trimEnd().split("\n").at(-1), "RESULT: READY");
 });
 
+test("doctor skips the live probe when the events URL check fails", async () => {
+  let fetches = 0;
+  const report = await runDoctor(
+    {
+      apiUrl: "http://127.0.0.1:1/api/v1",
+      eventsUrl: "https://events.api.flagsmith.com/",
+      envKey: "ABCD1234",
+      sources: { apiUrl: "flag", eventsUrl: "flag", envKey: "flag" },
+    },
+    {
+      fetchImpl: async () => {
+        fetches++;
+        return new Response(null, { status: 202 });
+      },
+    },
+  );
+  assert.equal(fetches, 0);
+  assert.equal(report.problems, 1);
+  const probe = report.results.find((r) => r.name === "synthetic event round trip");
+  assert.equal(probe?.severity, "skip");
+  assert.equal(probe?.message, "not sent because the events URL check failed (your key would go to the wrong host)");
+  const text = formatDoctorText(report, { ci: true });
+  assert.match(
+    text,
+    /\[SKIP\] synthetic event round trip: not sent because the events URL check failed \(your key would go to the wrong host\)/,
+  );
+  assert.match(text, /RESULT: NOT READY \(1 problems\)/);
+});
+
+test("--json reports a skipped probe without counting it as a problem", async () => {
+  const result = await runCli(
+    [
+      "--json",
+      "--api-url",
+      "http://127.0.0.1:1/api/v1",
+      "--events-url",
+      "https://events.api.flagsmith.com/",
+      "--env-key",
+      "KEY1234",
+    ],
+    tempDir(),
+  );
+  assert.equal(result.status, 1, result.stderr);
+  const parsed = JSON.parse(result.stdout);
+  assert.equal(parsed.problems, 1);
+  assert.equal(parsed.results.find((r: { name: string }) => r.name === "synthetic event round trip").severity, "skip");
+  assert.doesNotMatch(result.stdout, /KEY1234/);
+});
+
 test("--ci is plain, masks the key, and exits 1 only when a check fails", async () => {
   const server = await serveProbe();
   const dir = tempDir();

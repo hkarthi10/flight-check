@@ -51,7 +51,8 @@ export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}):
     }
   }
 
-  results.push(checkEventsUrl(config.eventsUrl, config.apiUrl));
+  const eventsCheck = checkEventsUrl(config.eventsUrl, config.apiUrl);
+  results.push(eventsCheck);
   results.push(checkTimestamp(opts.now ?? new Date()));
   results.push(checkBatchSize([]));
 
@@ -70,7 +71,13 @@ export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}):
     });
   }
 
-  if (config.eventsUrl && config.envKey) {
+  if (eventsCheck.severity === "fail") {
+    results.push({
+      name: "synthetic event round trip",
+      severity: "skip",
+      message: "not sent because the events URL check failed (your key would go to the wrong host)",
+    });
+  } else if (config.eventsUrl && config.envKey) {
     results.push(await sendProbeEvent({ eventsUrl: config.eventsUrl, envKey: config.envKey, fetchImpl: opts.fetchImpl }));
   } else {
     results.push({
@@ -104,6 +111,7 @@ export function formatDoctorText(report: DoctorReport, opts: { ci?: boolean } = 
     ok: `${ansi.pass}PASS${ansi.reset}`,
     warn: `${ansi.warn}WARN${ansi.reset}`,
     fail: `${ansi.fail}FAIL${ansi.reset}`,
+    skip: "SKIP",
   };
   const c = report.config;
   const line = (value: string | undefined, source: ConfigSource) => `${value ?? "(missing)"} (${SOURCE_LABEL[source]})`;
