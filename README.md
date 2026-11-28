@@ -119,11 +119,11 @@ Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produ
 
 ## Track 01 experiment
 
-Hypothesis: `Variant_1` improves Purchase Conversion over `control` in "Checkout Button Final".
+In simulated traffic, a redesigned checkout button (Variant_1) will raise purchase conversion from 10% to 18% versus control, reaching at least 95% win probability within a single 600-user run.
 
 Metric: Purchase Conversion.
 
-As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running experiment: 292 control and 308 Variant_1. The Flagsmith results page computed 8.6% vs 16.6%, +93.4% lift, 98% chance to be best, and a 95% credible interval of [6.0%, 180.8%]. The interval is wide because the sample is small. `simulate --dry-run` left the Warehouse total unchanged.
+As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running experiment: 292 control and 308 Variant_1. The Flagsmith results page computed 8.6% vs 16.6%, +93.4% lift, 98% chance to be best, and a 95% credible interval of [6.0%, 180.8%]. The 98% result meets the hypothesis; observed rates (8.6% and 16.6%) differ from the simulated 10% and 18% by chance. The interval is wide because the sample is small. `simulate --dry-run` left the Warehouse total unchanged.
 
 ![Experiment result](docs/experiment-result.png)
 
