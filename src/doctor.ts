@@ -20,6 +20,25 @@ export interface DoctorReport {
   };
 }
 
+const API_TIMEOUT_MS = 3000;
+
+async function checkApiReachable(url: string, fetchImpl: typeof fetch): Promise<CheckResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+  try {
+    await fetchImpl(url, { method: "GET", signal: controller.signal });
+    return { name: "API reachability", severity: "ok", message: `HTTP response from ${url}.` };
+  } catch {
+    return {
+      name: "API reachability",
+      severity: "fail",
+      message: `Cannot reach ${url}. Is Flagsmith running? (try: docker ps)`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const SOURCE_LABEL: Record<ConfigSource, string> = {
   flag: "flag",
   env: "env",
@@ -30,6 +49,7 @@ const SOURCE_LABEL: Record<ConfigSource, string> = {
 
 export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}): Promise<DoctorReport> {
   const results: CheckResult[] = [];
+  let apiCheck: CheckResult | undefined;
   if (!config.apiUrl) {
     results.push({
       name: "API URL",
@@ -41,6 +61,8 @@ export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}):
     try {
       new URL(config.apiUrl);
       results.push({ name: "API URL", severity: "ok", message: `Using ${config.apiUrl}` });
+      apiCheck = await checkApiReachable(config.apiUrl, opts.fetchImpl ?? fetch);
+      results.push(apiCheck);
     } catch {
       results.push({
         name: "API URL",
@@ -76,6 +98,12 @@ export async function runDoctor(config: DoctorConfig, opts: DoctorOptions = {}):
       name: "synthetic event round trip",
       severity: "skip",
       message: "not sent because the events URL check failed (your key would go to the wrong host)",
+    });
+  } else if (apiCheck?.severity === "fail") {
+    results.push({
+      name: "synthetic event round trip",
+      severity: "skip",
+      message: "not sent because the API is not reachable",
     });
   } else if (config.eventsUrl && config.envKey) {
     results.push(await sendProbeEvent({ eventsUrl: config.eventsUrl, envKey: config.envKey, fetchImpl: opts.fetchImpl }));

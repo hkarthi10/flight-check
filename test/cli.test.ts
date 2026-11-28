@@ -53,7 +53,7 @@ async function runCli(args: string[], cwd: string): Promise<{ status: number; st
   }
 }
 
-async function serveProbe(): Promise<{ url: string; close: () => Promise<void> }> {
+async function serveProbe(): Promise<{ url: string; apiUrl: string; close: () => Promise<void> }> {
   const server = http.createServer((req, res) => {
     req.resume();
     res.statusCode = 202;
@@ -63,6 +63,7 @@ async function serveProbe(): Promise<{ url: string; close: () => Promise<void> }
   const port = (server.address() as { port: number }).port;
   return {
     url: `http://127.0.0.1:${port}/api/`,
+    apiUrl: `http://127.0.0.1:${port}/api/v1/`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
@@ -133,7 +134,7 @@ test("doctor prints fix hints and ends with a verdict line", async () => {
 });
 
 test("doctor skips the live probe when the events URL check fails", async () => {
-  let fetches = 0;
+  const urls: string[] = [];
   const report = await runDoctor(
     {
       apiUrl: "http://127.0.0.1:1/api/v1",
@@ -142,13 +143,14 @@ test("doctor skips the live probe when the events URL check fails", async () => 
       sources: { apiUrl: "flag", eventsUrl: "flag", envKey: "flag" },
     },
     {
-      fetchImpl: async () => {
-        fetches++;
+      fetchImpl: async (input) => {
+        urls.push(String(input));
         return new Response(null, { status: 202 });
       },
     },
   );
-  assert.equal(fetches, 0);
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /127\.0\.0\.1:1\/api\/v1/);
   assert.equal(report.problems, 1);
   const probe = report.results.find((r) => r.name === "synthetic event round trip");
   assert.equal(probe?.severity, "skip");
@@ -162,23 +164,28 @@ test("doctor skips the live probe when the events URL check fails", async () => 
 });
 
 test("--json reports a skipped probe without counting it as a problem", async () => {
-  const result = await runCli(
-    [
-      "--json",
-      "--api-url",
-      "http://127.0.0.1:1/api/v1",
-      "--events-url",
-      "https://events.api.flagsmith.com/",
-      "--env-key",
-      "KEY1234",
-    ],
-    tempDir(),
-  );
-  assert.equal(result.status, 1, result.stderr);
-  const parsed = JSON.parse(result.stdout);
-  assert.equal(parsed.problems, 1);
-  assert.equal(parsed.results.find((r: { name: string }) => r.name === "synthetic event round trip").severity, "skip");
-  assert.doesNotMatch(result.stdout, /KEY1234/);
+  const server = await serveProbe();
+  try {
+    const result = await runCli(
+      [
+        "--json",
+        "--api-url",
+        server.apiUrl,
+        "--events-url",
+        "https://events.api.flagsmith.com/",
+        "--env-key",
+        "KEY1234",
+      ],
+      tempDir(),
+    );
+    assert.equal(result.status, 1, result.stderr);
+    const parsed = JSON.parse(result.stdout);
+    assert.equal(parsed.problems, 1);
+    assert.equal(parsed.results.find((r: { name: string }) => r.name === "synthetic event round trip").severity, "skip");
+    assert.doesNotMatch(result.stdout, /KEY1234/);
+  } finally {
+    await server.close();
+  }
 });
 
 test("--ci is plain, masks the key, and exits 1 only when a check fails", async () => {
@@ -186,7 +193,7 @@ test("--ci is plain, masks the key, and exits 1 only when a check fails", async 
   const dir = tempDir();
   try {
     const good = await runCli(
-      ["--ci", "--api-url", "http://127.0.0.1:1/api/v1", "--events-url", server.url, "--env-key", "KEY1234"],
+      ["--ci", "--api-url", server.apiUrl, "--events-url", server.url, "--env-key", "KEY1234"],
       dir,
     );
     assert.equal(good.status, 0, good.stdout + good.stderr);
@@ -210,7 +217,7 @@ test("--json emits machine-readable doctor results without the env key", async (
   const dir = tempDir();
   try {
     const result = await runCli(
-      ["--json", "--api-url", "http://127.0.0.1:1/api/v1", "--events-url", server.url, "--env-key", "KEY1234"],
+      ["--json", "--api-url", server.apiUrl, "--events-url", server.url, "--env-key", "KEY1234"],
       dir,
     );
     assert.equal(result.status, 0, result.stderr);
