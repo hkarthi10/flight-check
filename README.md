@@ -149,7 +149,7 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 
   The UI is at `http://localhost:8000`, the SDK API at `http://localhost:8000/api/v1/`, and the events URL at `http://localhost:8000/api/` (the SDK appends `v1/events`).
 - **Experiments:** the running "Checkout Button Final" experiment used the real arm names `control` and `Variant_1`.
-- **SDK events:** the sample app and simulator initialise with `enableEvents: true` and `eventProcessorConfig.eventsApiUrl`, identify the user, call `getExperimentFlag`, `trackEvent`, and `flushEvents`. Events POST to `<eventsApiUrl>v1/events` with the `X-Environment-Key` header and epoch-millisecond timestamps. Event shape is verified against the JS SDK 12.6.0 only.
+- **SDK events:** the simulator initialises with `enableEvents: true` and `eventProcessorConfig.eventsApiUrl`, identifies the user, calls `getExperimentFlag`, `trackEvent`, and `flushEvents`. Events POST to `<eventsApiUrl>v1/events` with the `X-Environment-Key` header and epoch-millisecond timestamps. Event shape is verified against the JS SDK 12.6.0 only.
 - **Feature Health webhook:** `guard` posts `{feature, status, environment, reason}` per the documented webhook schema; live verification is outstanding.
 
 ## Limitations
