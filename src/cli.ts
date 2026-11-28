@@ -82,6 +82,16 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
 
   if (cmd === "doctor") {
     const config = await loadDoctorConfig({ flags: f, env: io.env, cwd: io.cwd });
+    if (Object.values(config.sources).every((source) => source === "none")) {
+      log(
+        [
+          "Getting started: no Flight Check config found.",
+          "Run `flight-check init` to create one, then run `flight-check` again.",
+          "Environment variables are for CI; local setup lives in .env.",
+        ].join("\n"),
+      );
+      return 2;
+    }
     const report = await runDoctor(config, { fetchImpl: io.fetchImpl });
     log(json ? formatDoctorJson(report) : formatDoctorText(report, { ci }));
     return report.problems > 0 ? 1 : 0;
