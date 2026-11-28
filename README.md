@@ -127,7 +127,7 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 
 ![Experiment result](docs/experiment-result.png)
 
-![Warehouse total unchanged after dry run](docs/warehouse-dry-run.png)
+![Analysis table](docs/experiment-analysis.png)
 
 ## How Flagsmith is used
 
