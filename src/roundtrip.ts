@@ -45,7 +45,7 @@ export async function sendProbeEvent(opts: ProbeOptions): Promise<CheckResult> {
     return {
       name,
       severity: "fail",
-        message: `SDK 12.6 keeps events for retry on network errors, but they never arrive until the endpoint is reachable (${endpoint}: ${(e as Error).message})`,
+      message: `SDK 12.6 keeps events for retry on network errors, but they never arrive until the endpoint is reachable (${endpoint}: ${(e as Error).message})`,
     };
   }
 }
