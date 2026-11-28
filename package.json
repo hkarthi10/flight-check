@@ -6,8 +6,15 @@
   "bin": {
     "flight-check": "dist/src/cli.js"
   },
+  "files": [
+    "dist/src",
+    "sim",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
+    "prepare": "npm run build",
     "test": "npm run build && node --test dist/test/*.test.js test/*.test.mjs",
     "start": "node dist/src/cli.js"
   },
