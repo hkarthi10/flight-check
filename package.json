@@ -28,7 +28,6 @@
   },
   "files": [
     "dist/src",
-    "sim",
     "README.md",
     "LICENSE"
   ],
