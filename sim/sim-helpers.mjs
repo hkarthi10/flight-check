@@ -21,6 +21,15 @@ export function unmatchedRateKeys(rates, arms) {
   return Object.keys(rates).filter((key) => !seen.has(key.toLowerCase()));
 }
 
+export function initFailureMessage(api, error) {
+  const detail = error instanceof Error ? error.message : String(error);
+  return `Cannot reach Flagsmith at ${api}. Is Docker running? (docker ps) ${detail}`;
+}
+
+export function authFailureMessage(status) {
+  return `HTTP ${status}: check the environment key.`;
+}
+
 export function makeRng(seed) {
   if (seed === undefined) return Math.random;
   let state = Number(seed) >>> 0;

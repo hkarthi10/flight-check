@@ -5,7 +5,7 @@
 //           --event purchase  --rates control=0.10,variant_b=0.16
 //           --errors variant_b=0.40  --seed 42  --verbose
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
-import { makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
+import { authFailureMessage, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => {
@@ -36,14 +36,29 @@ const tally = {};
 let notEnrolled = 0;
 for (let i = 1; i <= users; i++) {
   const fs = createFlagsmithInstance();
-  await fs.init({
-    environmentID: envKey,
-    api,
-    enableEvents: true,
-    eventProcessorConfig: { eventsApiUrl },
-    identity: `sim_${runId}_${i}`,
-    enableLogs: verbose,
-  });
+  let firstStatus;
+  const fetchWithStatus = async (...args) => {
+    const res = await fetch(...args);
+    if (firstStatus === undefined) firstStatus = res.status;
+    return res;
+  };
+  const authFailed = () => firstStatus === 401 || firstStatus === 403;
+  try {
+    await fs.init({
+      environmentID: envKey,
+      api,
+      enableEvents: true,
+      eventProcessorConfig: { eventsApiUrl },
+      identity: `sim_${runId}_${i}`,
+      enableLogs: verbose,
+      fetch: fetchWithStatus,
+    });
+  } catch (e) {
+    console.error(initFailureMessage(api, e));
+    if (authFailed()) console.error(authFailureMessage(firstStatus));
+    process.exit(1);
+  }
+  if (authFailed()) console.error(authFailureMessage(firstStatus));
   const flag = fs.getExperimentFlag(flagName);
   if (i === 1) console.log("First flag object seen:", JSON.stringify(flag));
   if (!flag?.experiment?.inExperiment) {

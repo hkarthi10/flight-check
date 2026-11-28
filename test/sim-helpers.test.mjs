@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "../sim/sim-helpers.mjs";
+import { authFailureMessage, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys } from "../sim/sim-helpers.mjs";
 
 test("rates match arm names case-insensitively", () => {
   const rates = parseRateMap("control=0.10,VARIANT_B=0.16");
@@ -27,6 +27,16 @@ test("unmatched --errors keys are reported", () => {
   const errors = parseRateMap("VARIANT_B=0.4,typo=0.5");
   assert.deepEqual(unmatchedRateKeys(errors, ["variant_b"]), ["typo"]);
   assert.deepEqual(unmatchedRateKeys(errors, ["VARIANT_B", "typo"]), []);
+});
+
+test("init failure names the local API, Docker check and error message", () => {
+  const msg = initFailureMessage("http://localhost:8000/api/v1/", new Error("fetch failed"));
+  assert.equal(msg, "Cannot reach Flagsmith at http://localhost:8000/api/v1/. Is Docker running? (docker ps) fetch failed");
+});
+
+test("unauthorised status points at the environment key", () => {
+  assert.equal(authFailureMessage(401), "HTTP 401: check the environment key.");
+  assert.equal(authFailureMessage(403), "HTTP 403: check the environment key.");
 });
 
 test("seeded RNG produces the same sequence", () => {
