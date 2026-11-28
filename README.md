@@ -103,7 +103,7 @@ npx flight-check guard --exposures 500 --bad 40 --arm Variant_1 --min 100 \
   --environment Development
 ```
 
-`--webhook-url` may come from `FLAGSMITH_HEALTH_WEBHOOK`. `guard --from-json <tally.json>` evaluates every arm in a simulator tally; `--error-arm <name>` picks the arm reported to Feature Health. The Admin API kill sequence is not yet verified on a live instance.
+`--webhook-url` may come from `FLAGSMITH_HEALTH_WEBHOOK`. `guard --from-json <tally.json>` evaluates every arm in a simulator tally; `--error-arm <name>` picks the arm reported to Feature Health. The Admin API kill sequence is not implemented against the real API; only the interface and the rollout-to-0%-then-pause ordering exist in src/guard.ts.
 
 ### simulator
 
@@ -146,7 +146,7 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 ## Limitations
 
 - The Feature Health webhook is not yet verified on a live instance.
-- The Admin API kill sequence is not yet verified on a live instance.
+- The Admin API kill sequence is not implemented against the real API; only the interface and the rollout-to-0%-then-pause ordering exist in src/guard.ts.
 - The Docker image run against a host Flagsmith instance is not yet verified.
 - SDKs other than JS 12.6.0 are not yet verified.
 - guard evaluates numbers you give it (flags or a tally file); it does not read live Flagsmith results and cannot end an experiment.
