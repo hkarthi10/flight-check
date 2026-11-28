@@ -133,7 +133,16 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 
 - **Self-hosted Docker:** follow the [official Docker guide](https://docs.flagsmith.com/deployment-self-hosting/hosting-guides/docker):
 
+  bash:
+
   ```bash
+  curl -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
+  docker compose up
+  ```
+
+  PowerShell:
+
+  ```powershell
   curl.exe -o docker-compose.yml https://raw.githubusercontent.com/Flagsmith/flagsmith/main/docker-compose.yml
   docker compose up
   ```
