@@ -3,15 +3,19 @@
 Self-hosted Flagsmith Experiments can look healthy while their events never arrive. SDKs default to Flagsmith Cloud, and events with bad timestamps or oversized batches are rejected and eventually dropped. Flight Check probes the event pipeline and reports a per-arm guardrail to Feature Health so a bad variant is visible.
 
 ```bash
+npx flight-check init
 npx flight-check
 ```
+
+Local setup lives in `.env`; `FLAGSMITH_*` environment variables are for CI only.
 
 ```text
 $ npx flight-check
 Flight Check doctor
-Config: apiUrl=http://localhost:8000/api/v1 (flight-check.json) | eventsUrl=http://localhost:8000/api/ (flight-check.json) | envKey=ABCD… (env)
+Config: apiUrl=http://localhost:8000/api/v1 (.env) | eventsUrl=http://localhost:8000/api/ (.env) | envKey=ABCD… (.env)
 
 [PASS] API URL: Using http://localhost:8000/api/v1
+[PASS] API reachability: HTTP response from http://localhost:8000/api/v1.
 [PASS] events URL: Events will be sent to http://localhost:8000/api/v1/events
 [PASS] event timestamp: Timestamp is inside the accepted window.
 [PASS] batch size: Batch is 2 bytes.
@@ -36,12 +40,11 @@ RESULT: READY
 Requires Node 22+; the Flagsmith SDK is pinned to 12.6.0 because event-pipeline behaviour is version-specific.
 
 ```bash
-npx flight-check init    # writes placeholders and adds flight-check.json to .gitignore
-export FLAGSMITH_ENV_KEY="your-client-side-key"
+npx flight-check init    # prompts for URLs and key, writes .env, and offers to run doctor
 npx flight-check         # no arguments needed after this
 ```
 
-Config is read in this order: CLI flags, `FLAGSMITH_API_URL` / `FLAGSMITH_EVENTS_URL` / `FLAGSMITH_ENV_KEY`, a `.env` file in the working directory, then `./flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). The environment key is never printed; only its first four characters appear as `ABCD…`.
+In non-interactive shells, `npx flight-check init --yes` writes `flight-check.json` placeholders instead. Config is read in this order: CLI flags, `FLAGSMITH_API_URL` / `FLAGSMITH_EVENTS_URL` / `FLAGSMITH_ENV_KEY` (CI only), a `.env` file in the working directory, then `./flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). The environment key is never printed; only its first four characters appear as `ABCD…`.
 
 ```bash
 npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
@@ -57,7 +60,7 @@ docker run --rm -v "$PWD:/work" flight-check --ci
 
 ### doctor
 
-Checks the API URL, the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then sends a synthetic event in the SDK's shape. Failing checks print a fix hint and the last line is always `RESULT: READY` or `RESULT: NOT READY (N problems)`.
+Checks the API URL, that the API answers a GET within three seconds, the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then sends a synthetic event in the SDK's shape. If the API cannot be reached, the probe is skipped. Failing checks print a fix hint and the last line is always `RESULT: READY` or `RESULT: NOT READY (N problems)`.
 
 ```bash
 npx flight-check doctor --api-url http://localhost:8000/api/v1 \
