@@ -24,6 +24,6 @@
     "typescript": "^5.6.0"
   },
   "dependencies": {
-    "@flagsmith/flagsmith": "^12.6.0"
+    "@flagsmith/flagsmith": "12.6.0"
   }
 }

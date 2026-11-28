@@ -15,7 +15,7 @@ Self-hosted experiments fail silently:
 
 ## Install
 
-Requires Node 22+ and npm.
+Requires Node 22+ and npm. The Flagsmith SDK is pinned to the exact installed version, `@flagsmith/flagsmith` 12.6.0, because its event pipeline behaviour is version-specific.
 
 ```bash
 npm ci                 # the prepare script builds dist/
