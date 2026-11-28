@@ -40,7 +40,7 @@ export function decisionsFromTally(tally: unknown, cfg: GuardrailConfig): Guardr
   const arms = (tally as { arms?: unknown } | null)?.arms;
   if (!arms || typeof arms !== "object" || Array.isArray(arms))
     throw new Error(
-      'Tally JSON has no "arms" object. Generate it with `node sim/simulate.mjs ... --json tally.json`, or add an "arms" map keyed by arm name, then rerun guard.',
+      'Tally JSON has no "arms" object. Use a file shaped like examples/bad-tally.sample.json (https://github.com/hkarthi10/flight-check/blob/main/examples/bad-tally.sample.json): an "arms" map keyed by arm name, each with exposures, conversions and errors.',
     );
   return Object.entries(arms).map(([arm, value]) => {
     const stats = (value ?? {}) as Partial<TallyArmStats>;
