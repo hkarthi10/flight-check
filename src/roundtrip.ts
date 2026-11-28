@@ -13,6 +13,8 @@ export async function sendProbeEvent(opts: ProbeOptions): Promise<CheckResult> {
   const name = "synthetic event round trip";
   const f = opts.fetchImpl ?? fetch;
   const endpoint = eventsEndpoint(opts.eventsUrl);
+  const probeHint =
+    "Run doctor against your self-hosted events URL with a valid client-side environment key; check EXPERIMENTATION_ENABLED on the API if the endpoint is missing.";
   const body = {
     events: [
       {
@@ -40,12 +42,13 @@ export async function sendProbeEvent(opts: ProbeOptions): Promise<CheckResult> {
         : res.status === 401 || res.status === 403
           ? " In SDK 12.6 a 401/403 disables event tracking for that client and drops its events."
           : "";
-    return { name, severity: "fail", message: `HTTP ${res.status} from ${endpoint}.${hint} ${text}`.trim() };
+    return { name, severity: "fail", message: `HTTP ${res.status} from ${endpoint}.${hint} ${text}`.trim(), hint: probeHint };
   } catch (e) {
     return {
       name,
       severity: "fail",
       message: `SDK 12.6 keeps events for retry on network errors, but they never arrive until the endpoint is reachable (${endpoint}: ${(e as Error).message})`,
+      hint: probeHint,
     };
   }
 }

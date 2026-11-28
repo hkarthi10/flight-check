@@ -1,75 +1,114 @@
 #!/usr/bin/env node
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { plan } from "./plan.js";
-import { checkBatchSize, checkEventsUrl, checkTimestamp, MANUAL_CHECKLIST, type CheckResult } from "./checks.js";
 import { runGuard } from "./guard-command.js";
-import { sendProbeEvent } from "./roundtrip.js";
+import { loadDoctorConfig } from "./config.js";
+import { formatDoctorJson, formatDoctorText, runDoctor } from "./doctor.js";
+import { runInit } from "./init.js";
 
-function flags(argv: string[]): Record<string, string> {
-  const out: Record<string, string> = {};
+export interface CliIO {
+  log?: (line: string) => void;
+  error?: (line: string) => void;
+  env?: NodeJS.ProcessEnv;
+  cwd?: string;
+  fetchImpl?: typeof fetch;
+}
+
+function flags(argv: string[]): Record<string, string | boolean> {
+  const out: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) out[argv[i].slice(2)] = argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[++i] : "true";
+    const arg = argv[i];
+    if (!arg.startsWith("--")) continue;
+    const eq = arg.indexOf("=");
+    if (eq > 2) {
+      out[arg.slice(2, eq)] = arg.slice(eq + 1);
+    } else {
+      const name = arg.slice(2);
+      out[name] = argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[++i] : true;
+    }
   }
   return out;
 }
 
-const icon = { ok: "PASS", warn: "WARN", fail: "FAIL" } as const;
-const show = (r: CheckResult) => console.log(`[${icon[r.severity]}] ${r.name}: ${r.message}`);
+function usage(): string {
+  return `flight-check [doctor] [options]
 
-function usage() {
-  console.log(`flight-check <command>
+  No subcommand runs doctor with config from: CLI flags, FLAGSMITH_* env vars
+  (including .env), then ./flight-check.json.
 
-  doctor --api-url <url> [--events-url <url>] [--env-key <client-side key>]
-      Check a self-hosted Flagsmith Experimentation setup.
+  --ci       Plain output, no prompts, exit 1 on any FAIL
+  --json     Machine-readable doctor results
+  init       Write flight-check.json with placeholders and a .gitignore reminder
+
+  doctor [--api-url <url>] [--events-url <url>] [--env-key <key>]
+      Check a Flagsmith Experimentation setup, including a synthetic event probe.
   plan --baseline 0.05 --lift 0.2 --daily 400 [--arms 2]
       Estimate sample size and days to a decision.
   guard --from-json <tally.json> [--error-arm <name>]
         or --exposures 500 --bad 40 [--arm variant_b]
         [--max-rate 0.05] [--min 100]
         [--feature checkout_button --webhook-url <Feature Health webhook> [--environment Development]]
-      Evaluate guardrails per arm; with --webhook-url, report healthy/unhealthy to Feature Health.`);
+      Evaluate guardrails per arm; with --webhook-url, report healthy/unhealthy to Feature Health.`;
 }
 
-async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
-  const f = flags(rest);
+export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
+  const log = io.log ?? console.log;
+  const error = io.error ?? console.error;
+  const [first, ...rest] = argv;
+  const isCommand = first !== undefined && !first.startsWith("-");
+  const cmd = isCommand ? first : "doctor";
+  const args = isCommand ? rest : argv;
+  const f = flags(args);
+  const ci = f.ci === true || f.ci === "true";
+  const json = f.json === true || f.json === "true";
+
+  if (cmd === "init") return runInit({ cwd: io.cwd, force: f.force === true || f.force === "true" }, { log, error });
+
   if (cmd === "doctor") {
-    const apiUrl = f["api-url"] ?? process.env.FLAGSMITH_API_URL;
-    if (!apiUrl) {
-      console.error("Provide --api-url or FLAGSMITH_API_URL");
-      process.exitCode = 2;
-      return;
-    }
-    const results = [
-      checkEventsUrl(f["events-url"] ?? process.env.FLAGSMITH_EVENTS_URL, apiUrl),
-      checkTimestamp(new Date()),
-      checkBatchSize([]),
-    ];
-    const envKey = f["env-key"] ?? process.env.FLAGSMITH_ENV_KEY;
-    const evUrl = f["events-url"] ?? process.env.FLAGSMITH_EVENTS_URL;
-    if (envKey && evUrl) results.push(await sendProbeEvent({ eventsUrl: evUrl, envKey }));
-    else console.log("(Skipping live probe: pass --env-key and --events-url to send a synthetic event.)\n");
-    results.forEach(show);
-    console.log("\nManual checklist (cannot be detected remotely):");
-    MANUAL_CHECKLIST.forEach((m) => console.log(`  [ ] ${m}`));
-    process.exitCode = results.some((r) => r.severity === "fail") ? 1 : 0;
-    return;
-  } else if (cmd === "plan") {
-    const r = plan({ baseline: Number(f.baseline), relativeLift: Number(f.lift), dailyVisitors: Number(f.daily), arms: f.arms ? Number(f.arms) : 2 });
-    console.log(`Per arm: ${r.perArm}\nTotal: ${r.total}\nEstimated days: ${r.days}\n(Rough frequentist estimate; Flagsmith's engine is Bayesian.)`);
-  } else if (cmd === "guard") {
-    process.exitCode = await runGuard({
-      fromJson: f["from-json"],
-      errorArm: f["error-arm"],
-      arm: f.arm,
-      exposures: f.exposures,
-      bad: f.bad,
-      maxRate: f["max-rate"],
-      min: f.min,
-      feature: f.feature,
-      webhookUrl: f["webhook-url"] ?? process.env.FLAGSMITH_HEALTH_WEBHOOK,
-      environment: f.environment,
+    const config = await loadDoctorConfig({ flags: f, env: io.env, cwd: io.cwd });
+    const report = await runDoctor(config, { fetchImpl: io.fetchImpl });
+    log(json ? formatDoctorJson(report) : formatDoctorText(report, { ci }));
+    return report.problems > 0 ? 1 : 0;
+  }
+
+  if (cmd === "plan") {
+    const r = plan({
+      baseline: Number(f.baseline),
+      relativeLift: Number(f.lift),
+      dailyVisitors: Number(f.daily),
+      arms: f.arms ? Number(f.arms) : 2,
     });
-    return;
-  } else usage();
+    log(`Per arm: ${r.perArm}\nTotal: ${r.total}\nEstimated days: ${r.days}\n(Rough frequentist estimate; Flagsmith's engine is Bayesian.)`);
+    return 0;
+  }
+
+  if (cmd === "guard") {
+    return runGuard({
+      fromJson: typeof f["from-json"] === "string" ? f["from-json"] : undefined,
+      errorArm: typeof f["error-arm"] === "string" ? f["error-arm"] : undefined,
+      arm: typeof f.arm === "string" ? f.arm : undefined,
+      exposures: typeof f.exposures === "string" ? f.exposures : undefined,
+      bad: typeof f.bad === "string" ? f.bad : undefined,
+      maxRate: typeof f["max-rate"] === "string" ? f["max-rate"] : undefined,
+      min: typeof f.min === "string" ? f.min : undefined,
+      feature: typeof f.feature === "string" ? f.feature : undefined,
+      webhookUrl: typeof f["webhook-url"] === "string" ? f["webhook-url"] : (io.env ?? process.env).FLAGSMITH_HEALTH_WEBHOOK,
+      environment: typeof f.environment === "string" ? f.environment : undefined,
+    }, { log, error });
+  }
+
+  error(usage());
+  return 2;
 }
-main();
+
+const entry = process.argv[1] ? resolve(process.argv[1]) : "";
+if (entry && entry === fileURLToPath(import.meta.url)) {
+  runCli(process.argv.slice(2)).then(
+    (code) => void (process.exitCode = code),
+    (e: unknown) => {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    },
+  );
+}
