@@ -125,9 +125,10 @@ npm test        # tsc + node:test (CLI checks and simulator helpers)
 
 ## Limitations
 
-- `guard` reads a simulator tally; it does not read live Flagsmith results or end experiments.
-- The Admin API kill sequence (rollout to 0%, then pause) is implemented behind an interface but is not wired to the live API.
-- The doctor probe, simulator exposures, Feature Health webhook and Admin API calls have only been exercised against local fakes; they still need verification against a real self-hosted Flagsmith instance.
+- The Feature Health webhook is not yet verified on a live instance.
+- The Admin API kill sequence is not yet verified on a live instance.
+- The Docker image run against a host Flagsmith instance is not yet verified.
+- SDKs other than JS 12.6.0 are not yet verified.
 
 ## License
 
