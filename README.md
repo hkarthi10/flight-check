@@ -31,6 +31,14 @@ Manual checklist (cannot be detected remotely):
 RESULT: READY
 ```
 
+## Why this exists
+
+I read the self-hosting docs and the SDK source, found that events default to Flagsmith Cloud and that a rejected key stops tracking, reproduced this against a local instance, then built the check.
+
+![Doctor failing on Cloud events URL](docs/doctor-fail.png)
+
+![Doctor passing on local instance](docs/doctor-pass.png)
+
 ## How it works
 
 `doctor` resolves config in this order: CLI flags, `FLAGSMITH_*` environment variables (CI only), `.env` in the working directory, then `flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). `init` writes `.env` locally so the real key stays out of the printed output and version control.
@@ -133,6 +141,18 @@ Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produ
 - **Experiments:** the `checkout_button` multivariate flag has `control` and `Variant_1` arms in a running experiment. Flagsmith allocates variants per identity; `getExperimentFlag` records an exposure only when the identity is enrolled and flags came from the server.
 - **SDK events:** the sample app and simulator initialise with `enableEvents: true` and `eventProcessorConfig.eventsApiUrl`, identify the user, call `getExperimentFlag`, `trackEvent`, and `flushEvents`. Events POST to `<eventsApiUrl>v1/events` with the `X-Environment-Key` header and epoch-millisecond timestamps. `doctor` sends a synthetic event in exactly that shape.
 - **Feature Health webhook:** configure the Webhook provider in Project Settings > Feature Health, then `guard` posts `{feature, status, environment, reason}` so the flag shows Healthy/Unhealthy in Flagsmith's Health tab. This is monitoring only; Release Pipelines can use Feature Health as a kill switch.
+
+## Track 01 experiment
+
+Hypothesis: `Variant_1` improves Purchase Conversion over `control` in "Checkout Button Final".
+
+Metric: Purchase Conversion.
+
+As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running experiment: 292 control and 308 Variant_1. The Flagsmith results page computed 8.6% vs 16.6%, +93.4% lift, 98% chance to be best, and a 95% credible interval of [6.0%, 180.8%]. The interval is wide because the sample is small. `simulate --dry-run` left the Warehouse total unchanged.
+
+![Experiment result](docs/experiment-result.png)
+
+![Warehouse total unchanged after dry run](docs/warehouse-dry-run.png)
 
 ## Development
 
