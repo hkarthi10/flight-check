@@ -11,7 +11,7 @@ npx flight-check
 
 Local setup lives in `.env`; `FLAGSMITH_*` environment variables are for CI only. In non-interactive shells, `npx flight-check init --yes` writes `flight-check.json` placeholders instead. The environment key is never printed; only its first four characters appear as `ABCD…`.
 
-Requires Node 20.12+ (the `.env` loader uses `process.loadEnvFile` when available, with a parser fallback). The Flagsmith JS SDK used by the simulator is 12.6.0.
+Requires Node >=20.12.0; CI tests Node 20 and 22 (the `.env` loader uses `process.loadEnvFile` when available, with a parser fallback). The Flagsmith JS SDK used by the simulator is 12.6.0.
 
 ```bash
 npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
