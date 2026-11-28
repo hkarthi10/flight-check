@@ -15,3 +15,16 @@ test("unmatched --rates keys are reported", () => {
   assert.deepEqual(unmatchedRateKeys(rates, ["control", "variant_b", "typo"]), []);
   assert.deepEqual(unmatchedRateKeys(parseRateMap("control=0.1"), []), ["control"]);
 });
+
+test("error rates match arms case-insensitively", () => {
+  const errors = parseRateMap("VARIANT_b=0.40,control=0.01");
+  assert.equal(rateForArm(errors, "variant_b"), 0.4);
+  assert.equal(rateForArm(errors, "CONTROL"), 0.01);
+  assert.equal(rateForArm(errors, "missing"), undefined);
+});
+
+test("unmatched --errors keys are reported", () => {
+  const errors = parseRateMap("VARIANT_B=0.4,typo=0.5");
+  assert.deepEqual(unmatchedRateKeys(errors, ["variant_b"]), ["typo"]);
+  assert.deepEqual(unmatchedRateKeys(errors, ["VARIANT_B", "typo"]), []);
+});

@@ -2,7 +2,8 @@
 // Usage:
 //   node sim/simulate.mjs --env-key <CLIENT_SIDE_KEY> --flag checkout_button --users 300
 // Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
-//           --event purchase  --rates control=0.10,variant_b=0.16  --verbose
+//           --event purchase  --rates control=0.10,variant_b=0.16
+//           --errors variant_b=0.40  --verbose
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
 import { parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
 
@@ -25,6 +26,7 @@ const users = Number(args.users ?? 200);
 const eventName = args.event ?? "purchase";
 const verbose = args.verbose === "true";
 const rates = parseRateMap(args.rates);
+const errorRates = parseRateMap(args.errors);
 const baseRate = 0.1;
 const runId = Date.now().toString(36);
 
@@ -47,11 +49,15 @@ for (let i = 1; i <= users; i++) {
     continue; // no exposure was recorded by the SDK
   }
   const arm = String(flag.variant ?? flag.value ?? "unknown");
-  tally[arm] ??= { exposures: 0, conversions: 0 };
+  tally[arm] ??= { exposures: 0, conversions: 0, errors: 0 };
   tally[arm].exposures++;
   if (Math.random() < (rateForArm(rates, arm) ?? baseRate)) {
     fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].conversions++;
+  }
+  if (Math.random() < (rateForArm(errorRates, arm) ?? 0)) {
+    fs.trackEvent("checkout_error", { value: 1, metadata: { source: "flight-check-sim" } });
+    tally[arm].errors++;
   }
   await fs.flushEvents();
 }
@@ -61,6 +67,9 @@ console.log(`Arms seen: ${armsSeen.length ? armsSeen.join(", ") : "(none)"}`);
 const unmatched = unmatchedRateKeys(rates, armsSeen);
 if (unmatched.length)
   console.error(`\nWARNING: --rates keys matched no arm: ${unmatched.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
+const unmatchedErrors = unmatchedRateKeys(errorRates, armsSeen);
+if (unmatchedErrors.length)
+  console.error(`\nWARNING: --errors keys matched no arm: ${unmatchedErrors.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
 await new Promise((resolve) => setTimeout(resolve, 250));
 process.exit(0);
