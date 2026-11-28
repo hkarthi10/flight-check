@@ -138,6 +138,7 @@ export function formatDoctorText(report: DoctorReport, opts: { ci?: boolean } = 
     : { pass: "\x1b[32m", warn: "\x1b[33m", fail: "\x1b[31m", reset: "\x1b[0m" };
   const icon = {
     ok: `${ansi.pass}PASS${ansi.reset}`,
+    info: "INFO",
     warn: `${ansi.warn}WARN${ansi.reset}`,
     fail: `${ansi.fail}FAIL${ansi.reset}`,
     skip: "SKIP",

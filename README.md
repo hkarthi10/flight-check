@@ -17,8 +17,8 @@ Config: apiUrl=http://localhost:8000/api/v1 (.env) | eventsUrl=http://localhost:
 [PASS] API URL: Using http://localhost:8000/api/v1
 [PASS] API reachability: HTTP response from http://localhost:8000/api/v1.
 [PASS] events URL: Events will be sent to http://localhost:8000/api/v1/events
-[PASS] event timestamp: Timestamp is inside the accepted window.
-[PASS] batch size: Batch is 2 bytes.
+[INFO] event timestamp: Reminder: events older than 10 days or more than 24h ahead are rejected.
+[INFO] batch size: Reminder: batches over 2 MiB are rejected.
 [PASS] environment key: Loaded (ABCD…).
 [PASS] synthetic event round trip: Endpoint accepted the probe (HTTP 202) at http://localhost:8000/api/v1/events
 

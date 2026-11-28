@@ -130,7 +130,11 @@ test("doctor prints fix hints and ends with a verdict line", async () => {
     },
     { fetchImpl: async () => new Response(null, { status: 202 }) },
   );
-  assert.equal(formatDoctorText(ready, { ci: true }).trimEnd().split("\n").at(-1), "RESULT: READY");
+  const readyText = formatDoctorText(ready, { ci: true });
+  assert.match(readyText, /\[INFO\] event timestamp: Reminder: events older than 10 days or more than 24h ahead are rejected\./);
+  assert.match(readyText, /\[INFO\] batch size: Reminder: batches over 2 MiB are rejected\./);
+  assert.equal(ready.problems, 0);
+  assert.equal(readyText.trimEnd().split("\n").at(-1), "RESULT: READY");
 });
 
 test("doctor skips the live probe when the events URL check fails", async () => {

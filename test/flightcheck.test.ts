@@ -18,12 +18,16 @@ test("events URL: self-hosted -> ok", () => {
 });
 test("timestamp window", () => {
   const now = new Date("2026-11-28T00:00:00Z");
-  assert.equal(checkTimestamp(new Date("2026-11-27T00:00:00Z"), now).severity, "ok");
+  const info = checkTimestamp(new Date("2026-11-27T00:00:00Z"), now);
+  assert.equal(info.severity, "info");
+  assert.match(info.message, /events older than 10 days or more than 24h ahead are rejected/);
   assert.equal(checkTimestamp(new Date("2026-11-10T00:00:00Z"), now).severity, "fail");
   assert.equal(checkTimestamp(new Date("2026-11-30T00:00:00Z"), now).severity, "fail");
 });
 test("batch size", () => {
-  assert.equal(checkBatchSize([{ a: 1 }]).severity, "ok");
+  const info = checkBatchSize([{ a: 1 }]);
+  assert.equal(info.severity, "info");
+  assert.match(info.message, /batches over 2 MiB are rejected/);
   assert.equal(checkBatchSize(["x".repeat(3 * 1024 * 1024)]).severity, "fail");
 });
 test("plan: 5% baseline, +20% lift is ~8k per arm", () => {

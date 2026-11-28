@@ -2,7 +2,7 @@
 // documented Flagsmith event limits and the Cloud-versus-self-hosted events URL trap
 // so doctor can fail fast without needing a running server.
 
-export type Severity = "ok" | "warn" | "fail" | "skip";
+export type Severity = "ok" | "info" | "warn" | "fail" | "skip";
 export interface CheckResult {
   name: string;
   severity: Severity;
@@ -75,7 +75,11 @@ export function checkTimestamp(ts: Date, now: Date = new Date()): CheckResult {
       message: "Timestamp is more than 24 hours in the future; the event would be rejected.",
       hint: "Check the client clock and send fresh events (at most 24 hours ahead).",
     };
-  return { name, severity: "ok", message: "Timestamp is inside the accepted window." };
+  return {
+    name,
+    severity: "info",
+    message: "Reminder: events older than 10 days or more than 24h ahead are rejected.",
+  };
 }
 
 export function checkBatchSize(payload: unknown): CheckResult {
@@ -95,7 +99,7 @@ export function checkBatchSize(payload: unknown): CheckResult {
       message: `Batch is ${bytes} bytes, close to the 2 MiB limit.`,
       hint: "Consider flushing smaller batches.",
     };
-  return { name, severity: "ok", message: `Batch is ${bytes} bytes.` };
+  return { name, severity: "info", message: "Reminder: batches over 2 MiB are rejected." };
 }
 
 /** Things that cannot be detected remotely; print as a manual checklist. */
