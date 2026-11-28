@@ -23,7 +23,7 @@ export function buildHealthPayload(
     status: d.breached ? "unhealthy" : "healthy",
     reason: {
       text_blocks: [
-        { title: `Flight Check guardrail: ${d.arm}`, text: `${d.reason} (bad-event rate ${(d.rate * 100).toFixed(1)}%)` },
+        { title: `Flight Check guardrail: ${d.arm}`, text: `Arm ${d.arm}: ${d.reason} (bad-event rate ${(d.rate * 100).toFixed(1)}%)` },
       ],
       ...(opts.dashboardUrl ? { url_blocks: [{ title: "Experiment results", url: opts.dashboardUrl }] } : {}),
     },

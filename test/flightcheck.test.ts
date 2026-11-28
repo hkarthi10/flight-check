@@ -4,6 +4,7 @@ import { checkBatchSize, checkEventsUrl, checkTimestamp, eventsEndpoint } from "
 import { plan, samplePerArm } from "../src/plan.js";
 import { decisionsFromTally, evaluateGuardrail, killVariant, pickHealthDecision, type FlagsmithAdmin } from "../src/guard.js";
 import { runGuard } from "../src/guard-command.js";
+import { buildHealthPayload, postHealth, type HealthPayload } from "../src/health.js";
 
 test("events URL: missing defaults to Cloud -> fail", () => {
   assert.equal(checkEventsUrl(undefined, "http://localhost:8000/api/v1").severity, "fail");
@@ -148,15 +149,13 @@ test("probe: unreachable -> fail with SDK 12.6 retry message", async () => {
   );
 });
 
-import { buildHealthPayload, postHealth } from "../src/health.js";
-
 test("health payload matches documented schema", () => {
   const d = { arm: "variant_b", breached: true, rate: 0.08, reason: "Bad-event rate 8.0% exceeds 5.0%." };
   const p = buildHealthPayload(d, "checkout_button", { environment: "Development" });
   assert.equal(p.feature, "checkout_button");
   assert.equal(p.status, "unhealthy");
   assert.equal(p.environment, "Development");
-  assert.ok(p.reason?.text_blocks?.[0].text.includes("8.0%"));
+  assert.match(p.reason!.text_blocks![0].text, /Arm variant_b:.*8\.0%/);
   assert.equal(buildHealthPayload({ ...d, breached: false }, "x").status, "healthy");
 });
 test("postHealth posts JSON to the webhook", async () => {
@@ -165,4 +164,53 @@ test("postHealth posts JSON to the webhook", async () => {
   s.close();
   assert.equal(r.ok, true);
   assert.equal(s.seen().body.status, "unhealthy");
+});
+
+test("guard reports the breached arm as unhealthy with its name in the reason", async () => {
+  const posted: HealthPayload[] = [];
+  const lines: string[] = [];
+  const code = await runGuard(
+    { fromJson: "tally.json", feature: "checkout_button", webhookUrl: "https://webhook.example.test/hook" },
+    {
+      readFile: async () =>
+        JSON.stringify({ arms: { control: { exposures: 200, errors: 2 }, Variant_1: { exposures: 200, errors: 60 } } }),
+      post: async (_url, payload) => {
+        posted.push(payload);
+        return { ok: true, status: 200, text: "" };
+      },
+      log: (line) => void lines.push(line),
+    },
+  );
+  assert.equal(code, 1);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].status, "unhealthy");
+  assert.match(posted[0].reason!.text_blocks![0].text, /Arm Variant_1:/);
+  assert.match(lines.at(-1)!, /reported unhealthy/);
+});
+
+test("guard reports healthy for the --error-arm when no arm breaches", async () => {
+  const posted: HealthPayload[] = [];
+  const code = await runGuard(
+    {
+      fromJson: "tally.json",
+      errorArm: "variant_1",
+      feature: "checkout_button",
+      webhookUrl: "https://webhook.example.test/hook",
+      environment: "Development",
+    },
+    {
+      readFile: async () =>
+        JSON.stringify({ arms: { control: { exposures: 200, errors: 2 }, Variant_1: { exposures: 200, errors: 4 } } }),
+      post: async (_url, payload) => {
+        posted.push(payload);
+        return { ok: true, status: 200, text: "" };
+      },
+      log: () => {},
+    },
+  );
+  assert.equal(code, 0);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].status, "healthy");
+  assert.equal(posted[0].environment, "Development");
+  assert.match(posted[0].reason!.text_blocks![0].text, /Arm Variant_1:/);
 });
