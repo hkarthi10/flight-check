@@ -17,6 +17,13 @@ function Pause-Step {
   [void](Read-Host -Prompt "Press Enter to continue")
 }
 
+function Confirm-RealRun {
+  $answer = Read-Host -Prompt "This sends real events. Continue? (y/N)"
+  if ($answer -notmatch "^[yY]$") {
+    throw "Aborted before sending real events."
+  }
+}
+
 Write-Host "`n(a) doctor with a WRONG events URL (expect FAIL)" -ForegroundColor Yellow
 node dist/src/cli.js doctor --api-url $api --events-url $wrongEvents
 Pause-Step
@@ -30,11 +37,12 @@ node dist/src/cli.js plan --baseline 0.10 --lift 0.8 --daily 400
 Pause-Step
 
 Write-Host "`n(d) simulate clean traffic and write demo-tally.json" -ForegroundColor Yellow
+Confirm-RealRun
 node sim/simulate.mjs --env-key $env:FLAGSMITH_ENV_KEY --flag checkout_button --users 600 --event purchase --api $api --events-url $events --rates control=0.10,Variant_1=0.18 --seed 42 --json demo-tally.json
 Pause-Step
 
 Write-Host "`n(e) simulate a bad Variant_1 and write bad-tally.json" -ForegroundColor Yellow
-node sim/simulate.mjs --env-key $env:FLAGSMITH_ENV_KEY --flag checkout_button --users 600 --event purchase --api $api --events-url $events --rates control=0.10,Variant_1=0.18 --errors Variant_1=0.20 --seed 42 --json bad-tally.json
+node sim/simulate.mjs --env-key $env:FLAGSMITH_ENV_KEY --flag checkout_button --users 600 --event purchase --api $api --events-url $events --rates control=0.10,Variant_1=0.18 --errors Variant_1=0.20 --seed 42 --json bad-tally.json --dry-run
 Pause-Step
 
 Write-Host "`n(f) guard from bad-tally.json and report to Feature Health" -ForegroundColor Yellow
