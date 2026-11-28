@@ -76,7 +76,7 @@ I read the self-hosting docs and the SDK source, found that events default to Fl
 
 Uses the same events endpoint as the SDKs; event shape verified against the JS SDK 12.6.0 only. `doctor` only speaks HTTP to the events endpoint (`POST <eventsUrl>v1/events` with `X-Environment-Key`). It checks the API URL, GET reachability, the events URL, timestamp-window and batch-size rules as `[INFO]` reminders, then posts one synthetic event. The reminders state that events older than 10 days or more than 24h ahead are rejected and batches over 2 MiB are rejected; INFO does not count as a problem. If the events URL or API check fails, the probe is skipped. Failing checks print a fix hint and the last line is always `RESULT: READY`, `RESULT: NOT READY (1 problem)`, or `RESULT: NOT READY (N problems)`.
 
-On a real self-hosted Flagsmith instance (Docker, local), the synthetic event got HTTP 202 and the Warehouse "Total events received" rose by exactly 1 per doctor run. Pointing the events URL at Flagsmith Cloud returned HTTP 403 "Unknown environment key".
+On a real self-hosted Flagsmith instance (Docker, local), the synthetic event got HTTP 202 and the Warehouse "Total events received" rose by exactly 1 per doctor run. Each doctor run adds one `flight_check_probe` event to the Warehouse. Pointing the events URL at Flagsmith Cloud returned HTTP 403 "Unknown environment key".
 
 ```bash
 npx flight-check doctor --api-url http://localhost:8000/api/v1 \
