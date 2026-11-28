@@ -1,50 +1,75 @@
 # flight-check
 
-Doctor + guard CLI for **self-hosted Flagsmith Experimentation**. Built for Toggle Wars (Track 03, with a Track 01 experiment demo).
-
-## Problem
-
-Self-hosted experiments fail silently:
-
-- SDKs send events to Flagsmith Cloud unless the events URL is changed, so your local experiment gets no data.
-- Events with out-of-range timestamps or oversized batches are rejected; failed uploads are retried and then dropped.
-- Pausing an experiment keeps serving the variant unless its rollout is zeroed first.
-- There is no built-in per-arm guardrail that flags a bad variant in Flagsmith's own Feature Health view.
-
-`flight-check` validates the event pipeline, estimates sample size, reports guardrail health, and drives simulated traffic. It complements Flagsmith's own allocation and Bayesian results engine; it does not reimplement them.
-
-## Install
-
-Requires Node 22+ and npm. The Flagsmith SDK is pinned to the exact installed version, `@flagsmith/flagsmith` 12.6.0, because its event pipeline behaviour is version-specific.
+Self-hosted Flagsmith Experiments can look healthy while their events never arrive. SDKs default to Flagsmith Cloud, and events with bad timestamps or oversized batches are rejected and eventually dropped. Flight Check probes the event pipeline and reports a per-arm guardrail to Feature Health so a bad variant is visible.
 
 ```bash
-npm ci                 # the prepare script builds dist/
-npx . doctor           # run this checkout
+npx flight-check
 ```
 
-Once published, `npx flight-check` runs the same CLI directly. On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`.
+```text
+$ npx flight-check
+Flight Check doctor
+Config: apiUrl=http://localhost:8000/api/v1 (flight-check.json) | eventsUrl=http://localhost:8000/api/ (flight-check.json) | envKey=ABCD… (env)
 
-Never commit environment keys or webhook URLs; pass them via environment variables (`FLAGSMITH_ENV_KEY`, `FLAGSMITH_HEALTH_WEBHOOK`) or CLI flags at runtime.
+[PASS] API URL: Using http://localhost:8000/api/v1
+[PASS] events URL: Events will be sent to http://localhost:8000/api/v1/events
+[PASS] event timestamp: Timestamp is inside the accepted window.
+[PASS] batch size: Batch is 2 bytes.
+[PASS] environment key: Loaded (ABCD…).
+[PASS] synthetic event round trip: Endpoint accepted the probe (HTTP 202) at http://localhost:8000/api/v1/events
 
-## Commands
+Manual checklist (cannot be detected remotely):
+  [ ] EXPERIMENTATION_ENABLED=true is set on the API (otherwise the Warehouse tab does not appear).
+  [ ] Storage mode chosen: Flagsmith Postgres (evaluation only) or your own warehouse.
+  [ ] SDK initialised with enableEvents: true and an identified user.
+  [ ] Flags read via getExperimentFlag (plain getValue records no exposure).
+
+RESULT: READY
+```
+
+## Advanced: plan and guard
+
+**Works with any Flagsmith SDK.** `doctor` only speaks HTTP to the events endpoint (`POST <eventsUrl>v1/events` with `X-Environment-Key`); it does not import an SDK, and it leaves Flagsmith's allocation and Bayesian results engine alone.
+
+### Setup and configuration
+
+Requires Node 22+; the Flagsmith SDK is pinned to 12.6.0 because event-pipeline behaviour is version-specific.
+
+```bash
+npx flight-check init    # writes placeholders and adds flight-check.json to .gitignore
+export FLAGSMITH_ENV_KEY="your-client-side-key"
+npx flight-check         # no arguments needed after this
+```
+
+Config is read in this order: CLI flags, `FLAGSMITH_API_URL` / `FLAGSMITH_EVENTS_URL` / `FLAGSMITH_ENV_KEY`, a `.env` file in the working directory, then `./flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). The environment key is never printed; only its first four characters appear as `ABCD…`.
+
+```bash
+npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
+npx flight-check --json   # machine-readable results
+```
+
+The example workflow in `.github/workflows/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets. To run in a container, build the included `Dockerfile` and mount the directory containing your config:
+
+```bash
+docker build -t flight-check .
+docker run --rm -v "$PWD:/work" flight-check --ci
+```
 
 ### doctor
 
-Checks the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then optionally sends a synthetic event to the same endpoint the SDK uses.
+Checks the API URL, the events URL (catches the "points at Cloud" trap), timestamp window and batch size, then sends a synthetic event in the SDK's shape. Failing checks print a fix hint and the last line is always `RESULT: READY` or `RESULT: NOT READY (N problems)`.
 
 ```bash
-flight-check doctor --api-url http://localhost:8000/api/v1 \
+npx flight-check doctor --api-url http://localhost:8000/api/v1 \
   --events-url http://localhost:8000/api/ --env-key "$FLAGSMITH_ENV_KEY"
 ```
 
-`--env-key` may come from `FLAGSMITH_ENV_KEY`; `--api-url` from `FLAGSMITH_API_URL`; `--events-url` from `FLAGSMITH_EVENTS_URL`.
-
 ### plan
 
-Rough frequentist sample-size and days-to-decision estimate. Flagsmith's results engine is Bayesian, so treat this as planning guidance only.
+Rough frequentist sample-size and days-to-decision estimate; Flagsmith's results engine is Bayesian, so treat this as planning guidance only.
 
 ```bash
-flight-check plan --baseline 0.05 --lift 0.2 --daily 400
+npx flight-check plan --baseline 0.05 --lift 0.2 --daily 400
 ```
 
 ### guard
@@ -52,7 +77,7 @@ flight-check plan --baseline 0.05 --lift 0.2 --daily 400
 Evaluates a per-arm bad-event rate, then reports healthy/unhealthy to Feature Health through the Webhook provider.
 
 ```bash
-flight-check guard --exposures 500 --bad 40 --arm variant_b --min 100 \
+npx flight-check guard --exposures 500 --bad 40 --arm variant_b --min 100 \
   --feature checkout_button --webhook-url "$FLAGSMITH_HEALTH_WEBHOOK" \
   --environment Development
 ```
@@ -71,7 +96,7 @@ node sim/simulate.mjs --env-key "$FLAGSMITH_ENV_KEY" --flag checkout_button \
 
 Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produce a loud warning and the arms actually seen are printed after the run. `--errors` fires `checkout_error` events to demo a bad variant, `--seed` makes a run repeatable, and `--json <path>` writes a tally file for `guard --from-json`. `sim/mock-server.mjs` is a fake Flagsmith for offline testing.
 
-## How Flagsmith is used
+### How Flagsmith is used
 
 - **Self-hosted Docker:** `flagsmith-local/docker-compose.yml` runs the API, Postgres and task processor with `EXPERIMENTATION_ENABLED=true`. The UI is at `http://localhost:8000`, the SDK API at `http://localhost:8000/api/v1/`, and the events URL at `http://localhost:8000/api/` (the SDK appends `v1/events`).
 - **Experiments:** the `checkout_button` multivariate flag has `control` and `variant_b` arms in a running experiment. Flagsmith allocates variants per identity; `getExperimentFlag` records an exposure only when the identity is enrolled and flags came from the server.
@@ -81,8 +106,11 @@ Arm names in `--rates` and `--errors` are case-insensitive; unmatched keys produ
 ## Development
 
 ```bash
+npm ci          # the prepare script builds dist/
 npm test        # tsc + node:test (CLI checks and simulator helpers)
 ```
+
+On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. Never commit environment keys or webhook URLs; pass them via the config sources above at runtime.
 
 ## Limitations
 
