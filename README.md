@@ -31,20 +31,28 @@ Manual checklist (cannot be detected remotely):
 RESULT: READY
 ```
 
+## How it works
+
+`doctor` resolves config in this order: CLI flags, `FLAGSMITH_*` environment variables (CI only), `.env` in the working directory, then `flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). `init` writes `.env` locally so the real key stays out of the printed output and version control.
+
+The doctor checks the API URL, GET reachability, events URL, timestamp window and batch size, then posts one synthetic event in the SDK's shape. If the events URL fails its check, the probe is skipped: sending a client-side key to the wrong host would leak it and would not prove your self-hosted pipeline works.
+
+`sim/simulate.mjs --dry-run` still exercises flag evaluation and tallies locally. It initialises the SDK with `enableEvents: false` and omits `eventProcessorConfig`, so `trackEvent` and `flushEvents` are never called and no events leave the process.
+
 ## Advanced: plan and guard
 
 **Works with any Flagsmith SDK.** `doctor` only speaks HTTP to the events endpoint (`POST <eventsUrl>v1/events` with `X-Environment-Key`); it does not import an SDK, and it leaves Flagsmith's allocation and Bayesian results engine alone.
 
 ### Setup and configuration
 
-Requires Node 22+; the Flagsmith SDK is pinned to 12.6.0 because event-pipeline behaviour is version-specific.
+Requires Node 20.12+ (the `.env` loader uses `process.loadEnvFile` when available, with a parser fallback); the Flagsmith SDK is pinned to 12.6.0 because event-pipeline behaviour is version-specific.
 
 ```bash
 npx flight-check init    # prompts for URLs and key, writes .env, and offers to run doctor
 npx flight-check         # no arguments needed after this
 ```
 
-In non-interactive shells, `npx flight-check init --yes` writes `flight-check.json` placeholders instead. Config is read in this order: CLI flags, `FLAGSMITH_API_URL` / `FLAGSMITH_EVENTS_URL` / `FLAGSMITH_ENV_KEY` (CI only), a `.env` file in the working directory, then `./flight-check.json` (`apiUrl`, `eventsUrl`, `envKey`). The environment key is never printed; only its first four characters appear as `ABCD…`.
+In non-interactive shells, `npx flight-check init --yes` writes `flight-check.json` placeholders instead. The environment key is never printed; only its first four characters appear as `ABCD…`.
 
 ```bash
 npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
@@ -117,7 +125,9 @@ On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. N
 
 ## Limitations
 
-- `guard` currently reads a tally file written by the simulator; it does not yet read live results from Flagsmith or end experiments (the Admin API kill sequence remains interface-only).
+- `guard` reads a simulator tally; it does not read live Flagsmith results or end experiments.
+- The Admin API kill sequence (rollout to 0%, then pause) is implemented behind an interface but is not wired to the live API.
+- The doctor probe, simulator exposures, Feature Health webhook and Admin API calls have only been exercised against local fakes; they still need verification against a real self-hosted Flagsmith instance.
 
 ## License
 
