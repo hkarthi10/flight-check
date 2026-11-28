@@ -4,3 +4,7 @@ dist
 brain*.md
 flight-check.json
 .env
+
+flagsmith-local/
+flagsmith-demo/
+*.tgz
