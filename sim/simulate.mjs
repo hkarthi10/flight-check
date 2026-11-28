@@ -4,6 +4,7 @@
 // Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
 //           --event purchase  --rates control=0.10,variant_b=0.16
 //           --errors variant_b=0.40  --seed 42  --verbose  --json demo-tally.json
+//           --dry-run (local tally only: no events are sent)
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
 import { authFailureMessage, buildTallyPayload, initFailureMessage, makeRng, parseRateMap, rateForArm, unmatchedRateKeys, writeTallyJson } from "./sim-helpers.mjs";
 
@@ -25,10 +26,12 @@ const eventsApiUrl = args["events-url"] ?? "http://localhost:8000/api/";
 const users = Number(args.users ?? 200);
 const eventName = args.event ?? "purchase";
 const verbose = args.verbose === "true";
+const dryRun = args["dry-run"] === "true";
 const rates = parseRateMap(args.rates);
 const errorRates = parseRateMap(args.errors);
 const baseRate = 0.1;
 const rng = makeRng(args.seed === undefined ? undefined : Number(args.seed));
+if (dryRun) console.log("DRY RUN: no events were sent");
 if (args.seed !== undefined) console.log(`Seed: ${args.seed}`);
 const runId = Date.now().toString(36);
 
@@ -48,8 +51,8 @@ for (let i = 1; i <= users; i++) {
     await fs.init({
       environmentID: envKey,
       api,
-      enableEvents: true,
-      eventProcessorConfig: { eventsApiUrl },
+      enableEvents: !dryRun,
+      ...(dryRun ? {} : { eventProcessorConfig: { eventsApiUrl } }),
       identity: `sim_${runId}_${i}`,
       enableLogs: verbose,
       fetch: fetchWithStatus,
@@ -70,14 +73,14 @@ for (let i = 1; i <= users; i++) {
   tally[arm] ??= { exposures: 0, conversions: 0, errors: 0 };
   tally[arm].exposures++;
   if (rng() < (rateForArm(rates, arm) ?? baseRate)) {
-    fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
+    if (!dryRun) fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].conversions++;
   }
   if (rng() < (rateForArm(errorRates, arm) ?? 0)) {
-    fs.trackEvent("checkout_error", { value: 1, metadata: { source: "flight-check-sim" } });
+    if (!dryRun) fs.trackEvent("checkout_error", { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].errors++;
   }
-  await fs.flushEvents();
+  if (!dryRun) await fs.flushEvents();
   if (typeof fs.close === "function") await fs.close(1000);
   else canClose = false;
 }
@@ -96,4 +99,4 @@ if (args.json) {
   console.log(`Wrote tally JSON to ${args.json}`);
 }
 if (!canClose) await new Promise((resolve) => setTimeout(resolve, 250));
-process.exit(0);
+if (dryRun) console.log("DRY RUN: no events were sent");
