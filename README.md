@@ -59,7 +59,7 @@ npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
 npx flight-check --json   # machine-readable results
 ```
 
-The example workflow in `.github/workflows/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets. To run in a container, build the included `Dockerfile` and mount the directory containing your config:
+The example workflow in `examples/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets; copy it into `.github/workflows/` to use it. To run in a container, build the included `Dockerfile` and mount the directory containing your config:
 
 ```bash
 docker build -t flight-check .
