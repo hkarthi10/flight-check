@@ -77,17 +77,29 @@ test("probe: accepted endpoint -> ok and request shaped like the SDK's", async (
   assert.equal(s.seen().body.events[0].event, "flight_check_probe");
   assert.equal(typeof s.seen().body.events[0].timestamp, "number");
 });
-test("probe: 403 -> fail with key hint", async () => {
+const AUTH_HINT = /In SDK 12\.6 a 401\/403 disables event tracking for that client and drops its events\./;
+
+test("probe: 401 -> fail with SDK 12.6 auth hint", async () => {
+  const s = await serve(401);
+  const r = await sendProbeEvent({ eventsUrl: s.url, envKey: "BAD" });
+  s.close();
+  assert.equal(r.severity, "fail");
+  assert.match(r.message, AUTH_HINT);
+});
+test("probe: 403 -> fail with SDK 12.6 auth hint", async () => {
   const s = await serve(403);
   const r = await sendProbeEvent({ eventsUrl: s.url, envKey: "BAD" });
   s.close();
   assert.equal(r.severity, "fail");
-  assert.match(r.message, /environment key/);
+  assert.match(r.message, AUTH_HINT);
 });
-test("probe: unreachable -> fail", async () => {
+test("probe: unreachable -> fail with SDK 12.6 retry message", async () => {
   const r = await sendProbeEvent({ eventsUrl: "http://localhost:1/api/", envKey: "K" });
   assert.equal(r.severity, "fail");
-  assert.match(r.message, /silently drop/);
+  assert.match(
+    r.message,
+    /^SDK 12\.6 keeps events for retry on network errors, but they never arrive until the endpoint is reachable \(http:\/\/localhost:1\/api\/v1\/events/,
+  );
 });
 
 import { buildHealthPayload, postHealth } from "../src/health.js";

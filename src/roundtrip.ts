@@ -38,14 +38,14 @@ export async function sendProbeEvent(opts: ProbeOptions): Promise<CheckResult> {
       res.status === 404
         ? " Wrong events URL, or Experimentation is not enabled on the server."
         : res.status === 401 || res.status === 403
-          ? " Check the environment key."
+          ? " In SDK 12.6 a 401/403 disables event tracking for that client and drops its events."
           : "";
     return { name, severity: "fail", message: `HTTP ${res.status} from ${endpoint}.${hint} ${text}`.trim() };
   } catch (e) {
     return {
       name,
       severity: "fail",
-      message: `Could not reach ${endpoint}: ${(e as Error).message}. The SDK would retry, then silently drop the batch.`,
+        message: `SDK 12.6 keeps events for retry on network errors, but they never arrive until the endpoint is reachable (${endpoint}: ${(e as Error).message})`,
     };
   }
 }
