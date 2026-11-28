@@ -149,6 +149,8 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 - The Admin API kill sequence is not yet verified on a live instance.
 - The Docker image run against a host Flagsmith instance is not yet verified.
 - SDKs other than JS 12.6.0 are not yet verified.
+- guard evaluates numbers you give it (flags or a tally file); it does not read live Flagsmith results and cannot end an experiment.
+- doctor confirms the server accepted the probe; it does not read the Warehouse counter, so ingestion was confirmed by hand.
 
 ## Development
 
