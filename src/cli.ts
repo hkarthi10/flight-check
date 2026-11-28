@@ -13,6 +13,8 @@ export interface CliIO {
   env?: NodeJS.ProcessEnv;
   cwd?: string;
   fetchImpl?: typeof fetch;
+  stdin?: NodeJS.ReadableStream;
+  stdout?: NodeJS.WritableStream;
 }
 
 function flags(argv: string[]): Record<string, string | boolean> {
@@ -39,7 +41,8 @@ function usage(): string {
 
   --ci       Plain output, no prompts, exit 1 on any FAIL
   --json     Machine-readable doctor results
-  init       Write flight-check.json with placeholders and a .gitignore reminder
+  init [--yes]  Prompt for URLs and key, write .env, then optionally run doctor;
+                --yes or no TTY writes flight-check.json placeholders instead
 
   doctor [--api-url <url>] [--events-url <url>] [--env-key <key>]
       Check a Flagsmith Experimentation setup, including a synthetic event probe.
@@ -63,7 +66,19 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
   const ci = f.ci === true || f.ci === "true";
   const json = f.json === true || f.json === "true";
 
-  if (cmd === "init") return runInit({ cwd: io.cwd, force: f.force === true || f.force === "true" }, { log, error });
+  if (cmd === "init") {
+    return runInit(
+      {
+        cwd: io.cwd,
+        force: f.force === true || f.force === "true",
+        yes: f.yes === true || f.yes === "true",
+        stdin: io.stdin,
+        stdout: io.stdout,
+        runCheck: () => runCli(["doctor"], io),
+      },
+      { log, error },
+    );
+  }
 
   if (cmd === "doctor") {
     const config = await loadDoctorConfig({ flags: f, env: io.env, cwd: io.cwd });
