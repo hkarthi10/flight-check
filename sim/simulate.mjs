@@ -4,6 +4,7 @@
 // Optional: --api http://localhost:8000/api/v1/  --events-url http://localhost:8000/api/
 //           --event purchase  --rates control=0.10,variant_b=0.16  --verbose
 import { createFlagsmithInstance } from "@flagsmith/flagsmith/isomorphic";
+import { parseRateMap, rateForArm, unmatchedRateKeys } from "./sim-helpers.mjs";
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => {
@@ -23,9 +24,7 @@ const eventsApiUrl = args["events-url"] ?? "http://localhost:8000/api/";
 const users = Number(args.users ?? 200);
 const eventName = args.event ?? "purchase";
 const verbose = args.verbose === "true";
-const rates = Object.fromEntries(
-  (args.rates ?? "").split(",").filter(Boolean).map((p) => p.split("=")).map(([k, v]) => [k, Number(v)]),
-);
+const rates = parseRateMap(args.rates);
 const baseRate = 0.1;
 const runId = Date.now().toString(36);
 
@@ -50,13 +49,18 @@ for (let i = 1; i <= users; i++) {
   const arm = String(flag.variant ?? flag.value ?? "unknown");
   tally[arm] ??= { exposures: 0, conversions: 0 };
   tally[arm].exposures++;
-  if (Math.random() < (rates[arm] ?? baseRate)) {
+  if (Math.random() < (rateForArm(rates, arm) ?? baseRate)) {
     fs.trackEvent(eventName, { value: 1, metadata: { source: "flight-check-sim" } });
     tally[arm].conversions++;
   }
   await fs.flushEvents();
 }
 console.log("\nSimulated:", JSON.stringify(tally, null, 2));
+const armsSeen = Object.keys(tally);
+console.log(`Arms seen: ${armsSeen.length ? armsSeen.join(", ") : "(none)"}`);
+const unmatched = unmatchedRateKeys(rates, armsSeen);
+if (unmatched.length)
+  console.error(`\nWARNING: --rates keys matched no arm: ${unmatched.join(", ")}. Active arms: ${armsSeen.join(", ") || "(none)"}`);
 if (notEnrolled) console.log(`Users not enrolled in a running experiment (no exposure recorded): ${notEnrolled}`);
 await new Promise((resolve) => setTimeout(resolve, 250));
 process.exit(0);
