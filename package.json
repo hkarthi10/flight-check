@@ -2,6 +2,26 @@
   "name": "flight-check",
   "version": "0.1.0",
   "description": "Doctor + guard CLI for self-hosted Flagsmith Experimentation (Toggle Wars hackathon)",
+  "keywords": [
+    "flagsmith",
+    "experimentation",
+    "feature-flags",
+    "doctor",
+    "guardrails",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hkarthi10/flight-check.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hkarthi10/flight-check/issues"
+  },
+  "homepage": "https://github.com/hkarthi10/flight-check#readme",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12.0"
+  },
   "type": "module",
   "bin": {
     "flight-check": "dist/src/cli.js"
@@ -18,7 +38,6 @@
     "test": "npm run build && node --test dist/test/*.test.js test/*.test.mjs",
     "start": "node dist/src/cli.js"
   },
-  "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.6.0"
