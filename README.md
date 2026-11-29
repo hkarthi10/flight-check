@@ -1,7 +1,7 @@
 Flight Check for Flagsmith
 Unofficial community tool for Flagsmith; not affiliated with or endorsed by Flagsmith.
 
-Self-hosted Flagsmith experiments can look healthy while their events never arrive. Flight Check probes the event pipeline on a local instance; Feature Health reporting is implemented per the documented webhook schema but not yet verified on a live instance.
+Self-hosted Flagsmith experiments can look healthy while their events never arrive. Flight Check probes the event pipeline on a local instance (also confirmed against Flagsmith Cloud); Feature Health reporting is implemented per the documented webhook schema but not yet verified on a live instance.
 
 ## Quick start
 
@@ -84,6 +84,15 @@ npx @hkarthi10/flagsmith-flight-check doctor --api-url http://localhost:8000/api
   --events-url http://localhost:8000/api/ --env-key "$FLAGSMITH_ENV_KEY"
 ```
 
+Also confirmed against Flagsmith Cloud with a matching setup (API URL `https://edge.api.flagsmith.com/api/v1`, events URL `https://events.api.flagsmith.com/`, and a Cloud environment key): all checks passed, the synthetic event got HTTP 202, and the result was `RESULT: READY`. A consistent setup passes on either local or Cloud. A mixed setup, such as a local key sent to the Cloud events URL, fails with HTTP 403 "Unknown environment key".
+
+Cloud example (use your Cloud environment key):
+
+```bash
+npx @hkarthi10/flagsmith-flight-check doctor --api-url https://edge.api.flagsmith.com/api/v1 \
+  --events-url https://events.api.flagsmith.com/ --env-key "$FLAGSMITH_ENV_KEY"
+```
+
 ## Plan and guard
 
 ### plan
@@ -161,6 +170,7 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 - SDKs other than JS 12.6.0 are not yet verified.
 - guard evaluates numbers you give it (flags or a tally file); it does not read live Flagsmith results and cannot end an experiment.
 - doctor confirms the server accepted the probe; it does not read the Warehouse counter, so ingestion was confirmed by hand.
+- On Cloud, doctor confirms the endpoint accepted the probe (HTTP 202); I did not check the Cloud Warehouse or results for it.
 
 ## Development
 
