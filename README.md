@@ -165,11 +165,11 @@ As of 28 Nov 2026 07:25 UTC, simulated traffic enrolled 600 users into a running
 ## Development
 
 ```bash
-npm ci          # the prepare script builds dist/
+npm ci && npm run build
 npm test        # tsc + node:test (CLI checks and simulator helpers)
 ```
 
-`sim/` and `scripts/` are repo-only demo tools that need `git clone` + `npm ci` to run locally. On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. Never commit environment keys or webhook URLs; pass them via the config sources above at runtime. `.gitignore` excludes `flight-check.json`, `.env`, `brain*.md` and `*-tally.json`.
+`sim/` and `scripts/` are repo-only demo tools that need `git clone` + `npm ci && npm run build` to run locally. On Windows you can also use `flight-check.bat`, which calls `dist/src/cli.js`. Never commit environment keys or webhook URLs; pass them via the config sources above at runtime. `.gitignore` excludes `flight-check.json`, `.env`, `brain*.md` and `*-tally.json`.
 
 ## License
 

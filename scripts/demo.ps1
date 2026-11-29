@@ -2,6 +2,8 @@ $ErrorActionPreference = "Stop"
 
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
+npm run build
+
 if (-not $env:FLAGSMITH_ENV_KEY) {
   throw "Demo cannot start: FLAGSMITH_ENV_KEY is not set. Set it to the client-side environment key, then rerun scripts/demo.ps1."
 }
