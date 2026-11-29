@@ -1,24 +1,25 @@
-flight-check
+Flight Check for Flagsmith
+Unofficial community tool for Flagsmith; not affiliated with or endorsed by Flagsmith.
 
 Self-hosted Flagsmith experiments can look healthy while their events never arrive. Flight Check probes the event pipeline on a local instance; Feature Health reporting is implemented per the documented webhook schema but not yet verified on a live instance.
 
 ## Quick start
 
 ```bash
-npx flight-check init
-npx flight-check
+npx @hkarthi10/flagsmith-flight-check init
+npx @hkarthi10/flagsmith-flight-check
 ```
 
-Local setup lives in `.env`; `FLAGSMITH_*` environment variables are for CI only. In non-interactive shells, `npx flight-check init --yes` writes `flight-check.json` placeholders instead. The environment key is never printed; only its first four characters appear as `ABCD…`.
+Local setup lives in `.env`; `FLAGSMITH_*` environment variables are for CI only. In non-interactive shells, `npx @hkarthi10/flagsmith-flight-check init --yes` writes `flight-check.json` placeholders instead. The environment key is never printed; only its first four characters appear as `ABCD…`.
 
 Requires Node >=20.12.0; CI tests Node 20 and 22 (the `.env` loader uses `process.loadEnvFile` when available, with a parser fallback). The Flagsmith JS SDK used by the simulator is 12.6.0.
 
 ```bash
-npx flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
-npx flight-check --json   # machine-readable results
+npx @hkarthi10/flagsmith-flight-check --ci     # no colors, no prompts, exit 1 on any FAIL
+npx @hkarthi10/flagsmith-flight-check --json   # machine-readable results
 ```
 
-The example workflow in `examples/example-flight-check.yml` runs `npx flight-check --ci` with values from GitHub secrets; copy it into `.github/workflows/` to use it.
+The example workflow in `examples/example-flight-check.yml` runs `npx @hkarthi10/flagsmith-flight-check --ci` with values from GitHub secrets; copy it into `.github/workflows/` to use it.
 
 ### Docker image (untested)
 
@@ -41,7 +42,7 @@ docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}:/work" f
 ## Sample output
 
 ```text
-$ npx flight-check
+$ npx @hkarthi10/flagsmith-flight-check
 Flight Check doctor
 Config: apiUrl=http://localhost:8000/api/v1 (.env) | eventsUrl=http://localhost:8000/api/ (.env) | envKey=ABCD… (.env)
 
@@ -79,7 +80,7 @@ Uses the same events endpoint as the SDKs; event shape verified against the JS S
 On a real self-hosted Flagsmith instance (Docker, local), the synthetic event got HTTP 202 and the Warehouse "Total events received" rose by exactly 1 per doctor run. Each doctor run adds one `flight_check_probe` event to the Warehouse. Pointing the events URL at Flagsmith Cloud returned HTTP 403 "Unknown environment key".
 
 ```bash
-npx flight-check doctor --api-url http://localhost:8000/api/v1 \
+npx @hkarthi10/flagsmith-flight-check doctor --api-url http://localhost:8000/api/v1 \
   --events-url http://localhost:8000/api/ --env-key "$FLAGSMITH_ENV_KEY"
 ```
 
@@ -90,7 +91,7 @@ npx flight-check doctor --api-url http://localhost:8000/api/v1 \
 Rough frequentist sample-size and days-to-decision estimate; Flagsmith's results engine is Bayesian, so treat this as planning guidance only.
 
 ```bash
-npx flight-check plan --baseline 0.05 --lift 0.2 --daily 400
+npx @hkarthi10/flagsmith-flight-check plan --baseline 0.05 --lift 0.2 --daily 400
 ```
 
 ### guard
@@ -98,7 +99,7 @@ npx flight-check plan --baseline 0.05 --lift 0.2 --daily 400
 Evaluates a per-arm bad-event rate, then reports healthy/unhealthy to Feature Health through the Webhook provider.
 
 ```bash
-npx flight-check guard --exposures 500 --bad 40 --arm Variant_1 --min 100 \
+npx @hkarthi10/flagsmith-flight-check guard --exposures 500 --bad 40 --arm Variant_1 --min 100 \
   --feature checkout_button --webhook-url "$FLAGSMITH_HEALTH_WEBHOOK" \
   --environment Development
 ```

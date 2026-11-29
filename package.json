@@ -1,5 +1,5 @@
 {
-  "name": "flight-check",
+  "name": "@hkarthi10/flagsmith-flight-check",
   "version": "0.1.0",
   "description": "Doctor + guard CLI for self-hosted Flagsmith Experimentation (Toggle Wars hackathon)",
   "keywords": [
@@ -24,7 +24,8 @@
   },
   "type": "module",
   "bin": {
-    "flight-check": "dist/src/cli.js"
+    "flight-check": "dist/src/cli.js",
+    "flagsmith-flight-check": "dist/src/cli.js"
   },
   "files": [
     "dist/src",

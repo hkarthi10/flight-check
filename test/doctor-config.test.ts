@@ -41,7 +41,7 @@ test("doctor with no config points to init and exits 2", async () => {
   assert.equal(result.status, 2, result.stderr);
   assert.deepEqual(result.stdout.trimEnd().split("\n"), [
     "Getting started: no Flight Check config found.",
-    "Run `flight-check init` to create one, then run `flight-check` again.",
+    "Run `npx @hkarthi10/flagsmith-flight-check init` to create one, then run `npx @hkarthi10/flagsmith-flight-check` again.",
     "Environment variables are for CI; local setup lives in .env.",
   ]);
 });

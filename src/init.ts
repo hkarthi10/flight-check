@@ -118,7 +118,7 @@ async function runInteractive(deps: InitDeps, io: Required<InitIO>): Promise<num
 
   const answer = await ask("Run the check now? (Y/n) ");
   if (answer && !/^y(es)?$/i.test(answer)) {
-    io.log("Skipped the check. Run `flight-check` when ready.");
+    io.log("Skipped the check. Run `npx @hkarthi10/flagsmith-flight-check` when ready.");
     return 0;
   }
   if (deps.runCheck) return deps.runCheck();

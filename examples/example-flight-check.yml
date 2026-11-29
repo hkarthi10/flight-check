@@ -19,4 +19,4 @@ jobs:
           FLAGSMITH_API_URL: ${{ secrets.FLAGSMITH_API_URL }}
           FLAGSMITH_EVENTS_URL: ${{ secrets.FLAGSMITH_EVENTS_URL }}
           FLAGSMITH_ENV_KEY: ${{ secrets.FLAGSMITH_ENV_KEY }}
-        run: npx flight-check --ci
+        run: npx @hkarthi10/flagsmith-flight-check --ci

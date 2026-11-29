@@ -34,7 +34,7 @@ function flags(argv: string[]): Record<string, string | boolean> {
 }
 
 function usage(): string {
-  return `flight-check [doctor] [options]
+  return `npx @hkarthi10/flagsmith-flight-check [doctor] [options]
 
   No subcommand runs doctor with config from: CLI flags, FLAGSMITH_* env vars
   (including .env), then ./flight-check.json.
@@ -86,7 +86,7 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
       log(
         [
           "Getting started: no Flight Check config found.",
-          "Run `flight-check init` to create one, then run `flight-check` again.",
+          "Run `npx @hkarthi10/flagsmith-flight-check init` to create one, then run `npx @hkarthi10/flagsmith-flight-check` again.",
           "Environment variables are for CI; local setup lives in .env.",
         ].join("\n"),
       );
@@ -123,7 +123,7 @@ export async function runCli(argv: string[], io: CliIO = {}): Promise<number> {
     }, { log, error });
   }
 
-  error(`Unknown command "${cmd}". Run \`flight-check\` for the available commands.\n${usage()}`);
+  error(`Unknown command "${cmd}". Run \`npx @hkarthi10/flagsmith-flight-check\` for the available commands.\n${usage()}`);
   return 2;
 }
 
